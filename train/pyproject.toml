@@ -1,0 +1,30 @@
+# Projeto uv ISOLADO para o treino com axolotl.
+# Não herda do pyproject.toml raiz (que fixa unsloth, deps conflitantes).
+# Uso: dentro de train/  ->  uv sync
+[project]
+name = "inconfidente-train"
+version = "0.1.0"
+description = "Finetuning QLoRA do Qwen3-14B (axolotl) sobre o dataset DIN-SQL"
+requires-python = "==3.12.*"
+dependencies = [
+    # torch>=2.7 traz kernels sm_120 (Blackwell / RTX 5070 Ti); versões cu124
+    # (torch 2.6) só vão até sm_90 e quebram no bitsandbytes 4-bit.
+    "axolotl>=0.6.0",
+    "torch>=2.7",
+    "bitsandbytes>=0.47",
+    # Liger: fused linear cross-entropy evita materializar os logits sobre o
+    # vocab de 151k do Qwen3 no backward — sem isto, OOM em 16 GB no 1º passo.
+    "liger-kernel>=0.5",
+]
+# flash-attn fica de fora: o build em build-isolation falha (precisa de torch)
+# e na RTX 5070 Ti (Blackwell/sm_120) não há wheel estável. Usamos atenção SDPA
+# (sdp_attention no YAML). Para habilitar flash-attn depois, veja o README.
+
+# PyTorch com CUDA 12.8 — exigido pela Blackwell/sm_120 (RTX 5070 Ti).
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

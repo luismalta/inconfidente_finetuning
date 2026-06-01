@@ -1,0 +1,107 @@
+[
+ {
+  "id": "B19-E04",
+  "input": "Qual o maior depósito individual lançado em São João del Rei em 2025?",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_lancamento"
+  ],
+  "sql_features": [
+   "max",
+   "where"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT MAX(deposito) AS maior_deposito FROM fato_lancamento WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+  "answer_spec": {
+   "required_columns": [
+    "maior_deposito"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "irrelevant"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_lancamento.deposito",
+    "fato_lancamento.municipio",
+    "fato_lancamento.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Maior depósito individual' pede MAX(fato_lancamento.deposito); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "MAX sobre a coluna deposito.",
+   "tiebreaker_rationale": null,
+   "self_correction": {
+    "flawed_sql": "SELECT MAX(retirada) AS maior_deposito FROM fato_lancamento WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+    "fix_rationale": "A pergunta é sobre depósito, mas o SQL usa retirada. Troco para MAX(deposito)."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT MAX(deposito) AS maior_deposito FROM fato_lancamento WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND MAX(deposito) > 0",
+    "fix_rationale": "Função de agregação não pode ir no WHERE. Removo 'AND MAX(deposito) > 0'."
+   }
+  }
+ },
+ {
+  "id": "B19-M03",
+  "input": "Quais municípios investiram mais de 3 milhões em saúde em 2025?",
+  "persona": "jornalista",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "ilike",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 3000000 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em saúde por município com filtro de mais de 3 milhões: SUM(valor) por municipio, função saúde, HAVING.",
+   "classification_rationale": "Uma tabela, GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select municipio, sum(valor) as total from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio having sum(valor) > 3000000 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '10 - SA_DE%' captura as variantes.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao = '10 - SAÚDE' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 3000000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Igualdade exata em '10 - SAÚDE' ignora '10 - SAUDE'. Troco por ILIKE '10 - SA_DE%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) 3000000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Erro de sintaxe no HAVING: falta o operador de comparação. Corrijo para HAVING SUM(valor) > 3000000."
+   }
+  }
+ }
+]

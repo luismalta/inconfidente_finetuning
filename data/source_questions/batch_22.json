@@ -1,0 +1,115 @@
+[
+ {
+  "id": "B22-M03",
+  "input": "Quais municípios investiram mais de 4 milhões em educação em 2025?",
+  "persona": "jornalista",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "ilike",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 4000000 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em educação por município com filtro de mais de 4 milhões: SUM(valor) por municipio, função educação, HAVING.",
+   "classification_rationale": "Uma tabela, GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select municipio, sum(valor) as total from fato_despesa where funcao ilike '12 - EDUCA%' and exercicio = 2025 group by municipio having sum(valor) > 4000000 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '12 - EDUCA%' captura as variantes.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao = '12 - EDUCAÇÃO' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 4000000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Igualdade exata em '12 - EDUCAÇÃO' ignora '12 - EDUCACAO'. Troco por ILIKE '12 - EDUCA%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 4000000 ORDERR BY total DESC, municipio ASC",
+    "fix_rationale": "Erro de sintaxe: 'ORDERR BY'. Corrijo para 'ORDER BY'."
+   }
+  }
+ },
+ {
+  "id": "B22-H04",
+  "input": "Quais municípios gastaram em educação acima da média dos municípios em 2025? Mostre o total.",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "subquery",
+   "ilike",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "cte",
+   "subquery",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "WITH educacao AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM educacao WHERE total > (SELECT AVG(total) FROM educacao) ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em educação por município (CTE) e comparação com a média desses totais (subconsulta escalar).",
+   "classification_rationale": "Usa CTE e subconsulta escalar. NESTED (hard).",
+   "intermediate_representation": "with educacao as (select municipio, sum(valor) as total from fato_despesa where funcao ilike '12 - EDUCA%' and exercicio = 2025 group by municipio) select municipio, total from educacao where total > (select avg(total) from educacao) order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '12 - EDUCA%'. Média sobre os totais por município.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH educacao AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM educacao WHERE total > AVG(total) ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Não se pode usar AVG(total) diretamente no WHERE. Comparo com a subconsulta (SELECT AVG(total) FROM educacao)."
+   },
+   "error_correction": {
+    "broken_sql": "WITH educacao AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM educacao WHERE total > (SELECT MEDIA(total) FROM educacao) ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O erro indica função inexistente 'MEDIA'. A média é AVG. Corrijo para AVG(total)."
+   }
+  }
+ }
+]

@@ -1,0 +1,114 @@
+[
+ {
+  "id": "B08-H01",
+  "input": "Quais os 10 maiores credores por valor pago em todo o estado em 2025? Identifique-os pelo CNPJ e mostre o total.",
+  "persona": "jornalista",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "rank",
+   "window",
+   "split_part",
+   "sum",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking",
+   "data_quality"
+  ],
+  "gold_sql": "WITH c AS (SELECT TRIM(SPLIT_PART(credor, 'CPF/CNPJ:', 2)) AS cnpj, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 AND credor LIKE '%CPF/CNPJ:%' GROUP BY cnpj) SELECT cnpj, total, RANK() OVER (ORDER BY total DESC) AS posicao FROM c ORDER BY total DESC, cnpj ASC LIMIT 10",
+  "answer_spec": {
+   "required_columns": [
+    "cnpj",
+    "total",
+    "posicao"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.credor",
+    "fato_despesa.valor",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo o valor por CNPJ em todo o estado (CTE) e aplico RANK sobre o total; pego os 10 maiores.",
+   "classification_rationale": "Usa CTE e função de janela RANK. NESTED (hard).",
+   "intermediate_representation": "with c as (select trim(split_part(credor,'CPF/CNPJ:',2)) as cnpj, sum(valor) as total from fato_despesa where exercicio = 2025 and credor like '%CPF/CNPJ:%' group by cnpj) select cnpj, total, rank() over (order by total desc) as posicao from c order by total desc, cnpj asc limit 10",
+   "trap_notes": "TRAP credor: agrego pelo CNPJ extraído com SPLIT_PART (sem filtro de município, é estadual). RANK dá a posição.",
+   "tiebreaker_rationale": "RANK é determinístico por valor; a saída usa ORDER BY total DESC, cnpj ASC com LIMIT 10 (tiebreaker cnpj garante top-10 estável).",
+   "self_correction": {
+    "flawed_sql": "WITH c AS (SELECT TRIM(SPLIT_PART(credor, 'CPF/CNPJ:', 2)) AS cnpj, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 AND credor LIKE '%CPF/CNPJ:%' GROUP BY cnpj) SELECT cnpj, total, RANK() OVER (ORDER BY total DESC) AS posicao FROM c ORDER BY total DESC LIMIT 10",
+    "fix_rationale": "ORDER BY com chave única + LIMIT precisa de tiebreaker. Adiciono cnpj ASC para o top-10 ser determinístico."
+   },
+   "error_correction": {
+    "broken_sql": "WITH c AS (SELECT TRIM(SPLIT_PART(credor, 'CPF/CNPJ:', 2)) AS cnpj, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 AND credor LIKE '%CPF/CNPJ:%' GROUP BY cnpj) SELECT cnpj, total, RANK() OVER (ORDER BY totall DESC) AS posicao FROM c ORDER BY total DESC, cnpj ASC LIMIT 10",
+    "fix_rationale": "O erro indica coluna inexistente 'totall' no OVER. O alias é 'total'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B08-H02",
+  "input": "Para cada município, qual a participação percentual do gasto em educação sobre o total gasto pelo município em 2025?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "ilike",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "cte",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "WITH por_municipio AS (SELECT municipio, SUM(valor) AS total_municipio, SUM(CASE WHEN funcao ILIKE '12 - EDUCA%' THEN valor ELSE 0 END) AS total_educacao FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total_educacao, total_municipio, ROUND(100.0 * total_educacao / total_municipio, 2) AS pct_educacao FROM por_municipio WHERE total_municipio > 0 ORDER BY pct_educacao DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "pct_educacao"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Por município, o total gasto e o total em educação (agregação condicional na CTE), depois a razão educacao/total * 100.",
+   "classification_rationale": "Usa CTE e agregação condicional para a razão; estrutura aninhada. NESTED (hard).",
+   "intermediate_representation": "with por_municipio as (select municipio, sum(valor) as total_municipio, sum(case when funcao ilike '12 - EDUCA%' then valor else 0 end) as total_educacao from fato_despesa where exercicio = 2025 group by municipio) select municipio, total_educacao, total_municipio, round(100.0 * total_educacao / total_municipio, 2) as pct_educacao from por_municipio where total_municipio > 0 order by pct_educacao desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '12 - EDUCA%' captura '12 - EDUCAÇÃO'/'12 - EDUCACAO'. Filtro total_municipio > 0 evita divisão por zero.",
+   "tiebreaker_rationale": "ORDER BY pct_educacao DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH por_municipio AS (SELECT municipio, SUM(valor) AS total_municipio, SUM(CASE WHEN funcao = '12 - EDUCAÇÃO' THEN valor ELSE 0 END) AS total_educacao FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total_educacao, total_municipio, ROUND(100.0 * total_educacao / total_municipio, 2) AS pct_educacao FROM por_municipio WHERE total_municipio > 0 ORDER BY pct_educacao DESC, municipio ASC",
+    "fix_rationale": "A agregação condicional usa igualdade exata '12 - EDUCAÇÃO', perdendo a variante sem acento. Troco por ILIKE '12 - EDUCA%'."
+   },
+   "error_correction": {
+    "broken_sql": "WITH por_municipio AS (SELECT municipio, SUM(valor) AS total_municipio, SUM(CASE WHEN funcao ILIKE '12 - EDUCA%' THEN valor ELSE 0 END) AS total_educacao FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total_educacao, total_municipio, ROUND(100.0 * total_educacao / total_municipios, 2) AS pct_educacao FROM por_municipio WHERE total_municipio > 0 ORDER BY pct_educacao DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'total_municipios'. O alias da CTE é 'total_municipio'. Corrijo o nome."
+   }
+  }
+ }
+]

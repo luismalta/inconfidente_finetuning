@@ -1,0 +1,100 @@
+# Axolotl — finetuning QLoRA do Qwen3-14B no pipeline DIN-SQL do inconfidente.
+# Dataset: ../output/{train,val}.jsonl (formato `messages` do qwen3, com
+# <think> preservado e EOS <|im_end|>). Treino train-on-responses-only.
+#
+# Hardware-alvo: RTX 5070 Ti (16 GB). 14B só cabe via QLoRA 4-bit.
+# Se a etapa `preprocess`/`train` der OOM: baixar lora_r para 16 ou
+# desligar sample_packing (ver train/README.md).
+
+base_model: Qwen/Qwen3-14B
+trust_remote_code: false
+
+# Liger kernels — reduzem memória de forward/backward. O fused_linear_cross_entropy
+# é essencial em 16 GB: evita materializar os logits sobre o vocab de 151k tokens.
+plugins:
+  - axolotl.integrations.liger.LigerPlugin
+liger_rope: true
+liger_rms_norm: true
+liger_glu_activation: true
+liger_fused_linear_cross_entropy: true
+
+load_in_4bit: true                 # QLoRA — obrigatório em 16 GB
+strict: false
+
+# --- dataset ---------------------------------------------------------------
+chat_template: qwen3               # template nativo do Qwen3
+datasets:
+  - path: ../output/train.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]  # train-on-responses-only (mascara sys+user)
+    message_property_mappings:
+      role: role
+      content: content
+test_datasets:
+  - path: ../output/val.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    split: train
+    message_property_mappings:
+      role: role
+      content: content
+dataset_prepared_path: ./last_run_prepared
+
+sequence_len: 2048
+# sample_packing desligado de propósito: com SDPA (sem flash-attn na Blackwell)
+# + bf16, o packing pode vazar atenção entre exemplos empacotados e degradar o
+# treino (axolotl avisa "may result in 0.0 loss"). Sem packing é correto e cabe.
+sample_packing: false
+eval_sample_packing: false
+pad_to_sequence_len: true
+
+# --- adapter QLoRA ---------------------------------------------------------
+# Histórico de iterações (rastreabilidade — não apagar):
+#   iter 1 e iter 2: lora_r=32, lora_alpha=32, lora_dropout=0.05
+#   iter 3:          lora_r=16, lora_alpha=32, lora_dropout=0.10
+#   iter 4:          lora_r=24, lora_alpha=48, lora_dropout=0.10
+#   iter 5A:         sem retreino (re-export Q8 do checkpoint iter 4)
+#   iter 6 (atual):  lora_r=16, lora_alpha=32, lora_dropout=0.10
+# Motivação iter 6: iter 5A refutou hipótese de quantização (Q8 não destravou
+# Hard). r=24 confirmado como causa do achatamento de Medium. Volta a r=16
+# (igual iter 3) com dataset iter 4 (IR novo) — teste isolado: única variável
+# é o IR. Se Hard EM > 0% com r=16 + IR novo → IR novo funciona com adapter
+# pequeno. Dataset iter 4 mantido (não rebuildar).
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.1
+lora_target_linear: true
+
+# --- treino ----------------------------------------------------------------
+# Histórico (rastreabilidade):
+#   iter 1 e iter 2: lr=2e-4, num_epochs=1, weight_decay=0.0
+#   iter 3:          lr=5e-5, num_epochs=2, weight_decay=0.01
+#   iter 4:          lr=5e-5, num_epochs=2, weight_decay=0.01
+#   iter 6 (atual):  lr=5e-5, num_epochs=2, weight_decay=0.01
+# Iter 6 mantém todos os hiperparâmetros de treino; só muda lora_r (24→16).
+micro_batch_size: 1
+gradient_accumulation_steps: 8     # batch efetivo 8
+num_epochs: 2
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 0.00005
+
+bf16: true
+tf32: true
+gradient_checkpointing: true
+flash_attention: false
+sdp_attention: true                # estável na Blackwell; sem build de flash-attn
+
+warmup_ratio: 0.03
+logging_steps: 5
+evals_per_epoch: 4
+saves_per_epoch: 1
+weight_decay: 0.01
+
+special_tokens:
+  eos_token: "<|im_end|>"
+
+output_dir: ./outputs/qwen3-14b-din

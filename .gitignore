@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+.venv/
+
+# Secrets
+.env
+
+# Build outputs (dataset)
+output/
+output_100n/
+output_v2/
+data/schema_cache.sql
+
+# Training artifacts (pesados — não versionar)
+train/outputs/
+train/last_run_prepared/
+train/llama.cpp/
+*.gguf
+
+# Experiment trackers / notebooks
+wandb/
+.ipynb_checkpoints/

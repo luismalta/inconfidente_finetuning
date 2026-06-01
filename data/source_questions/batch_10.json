@@ -1,0 +1,106 @@
+[
+ {
+  "id": "B10-E05",
+  "input": "Quantas unidades gestoras distintas tiveram receita em Carandaí em 2025?",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "count",
+   "distinct",
+   "where"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT COUNT(DISTINCT unidade_gestora_id) AS unidades FROM fato_receita WHERE municipio = 'Carandaí' AND exercicio = 2025",
+  "answer_spec": {
+   "required_columns": [
+    "unidades"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.0,
+   "row_order": "irrelevant"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.unidade_gestora_id",
+    "fato_receita.municipio",
+    "fato_receita.exercicio",
+    "'Carandaí'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Unidades gestoras distintas' pede COUNT(DISTINCT unidade_gestora_id) em fato_receita; filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "Conto valores distintos de unidade_gestora_id.",
+   "tiebreaker_rationale": null,
+   "self_correction": {
+    "flawed_sql": "SELECT COUNT(unidade_gestora_id) AS unidades FROM fato_receita WHERE municipio = 'Carandaí' AND exercicio = 2025",
+    "fix_rationale": "COUNT sem DISTINCT conta linhas, não unidades distintas. Adiciono DISTINCT."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT COUNT(DISTINCT unidade_gestora) AS unidades FROM fato_receita WHERE municipio = 'Carandaí' AND exercicio = 2025",
+    "fix_rationale": "O erro indica coluna inexistente 'unidade_gestora'. A coluna é 'unidade_gestora_id'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B10-H01",
+  "input": "Ranqueie os municípios pelo total de despesas em 2025 usando DENSE_RANK, mostrando o município, o total e a posição.",
+  "persona": "jornalista",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "dense_rank",
+   "window",
+   "sum",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking"
+  ],
+  "gold_sql": "WITH t AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total, DENSE_RANK() OVER (ORDER BY total DESC) AS posicao FROM t ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total",
+    "posicao"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo despesas por município (CTE) e aplico DENSE_RANK sobre o total para a posição.",
+   "classification_rationale": "Usa CTE e DENSE_RANK. NESTED (hard).",
+   "intermediate_representation": "with t as (select municipio, sum(valor) as total from fato_despesa where exercicio = 2025 group by municipio) select municipio, total, dense_rank() over (order by total desc) as posicao from t order by total desc, municipio asc",
+   "trap_notes": "DENSE_RANK dá o mesmo número a empates, sem pular posições.",
+   "tiebreaker_rationale": "DENSE_RANK é determinístico por valor; saída por total DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH t AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total, DENSE_RANK() OVER (ORDER BY total) AS posicao FROM t ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Para ranquear do maior para o menor, o OVER deve ordenar por total DESC; estava ASC. Corrijo."
+   },
+   "error_correction": {
+    "broken_sql": "WITH t AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total, DENSE_RANK() OVER (ORDER BY total DESC) AS posicao FROM t ORDER BY totais DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'totais' no ORDER BY. O alias é 'total'. Corrijo o nome."
+   }
+  }
+ }
+]

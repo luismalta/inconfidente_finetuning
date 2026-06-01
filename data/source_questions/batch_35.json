@@ -1,0 +1,913 @@
+[
+  {
+    "id": "B35-M01",
+    "input": "Liste os 10 produtos de licitação com maior quantidade média por item. Mostre o produto e a média.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_item_licitacao"
+    ],
+    "sql_features": [
+      "avg",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT il.produto, AVG(il.quantidade) AS media FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id GROUP BY il.produto ORDER BY media DESC, il.produto ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "produto",
+        "media"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_item_licitacao.produto",
+        "dim_item_licitacao.quantidade",
+        "dim_item_licitacao.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'quantidade média por produto': AVG(quantidade) por produto, juntando à fato_licitacao. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select dim_item_licitacao.produto, avg(dim_item_licitacao.quantidade) as media from dim_item_licitacao join fato_licitacao on dim_item_licitacao.fato_licitacao_id = fato_licitacao.id group by dim_item_licitacao.produto order by media desc, produto asc limit 10",
+      "trap_notes": "dim_item_licitacao liga-se a fato_licitacao por fato_licitacao_id = id.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por media DESC e il.produto ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT il.produto, AVG(il.quantidade) AS media FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id GROUP BY il.produto ORDER BY media DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por media é ambíguo. Acrescento il.produto ASC."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT il.produto, AVG(il.quantidade) AS media FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id GROUP BY il.produto ORDER BY media DESC, il.produtos ASC LIMIT 10",
+        "fix_rationale": "O erro aponta coluna inexistente 'il.produtos'. A coluna correta é 'produto'."
+      }
+    }
+  },
+  {
+    "id": "B35-M02",
+    "input": "Quantas unidades de medida distintas aparecem nos itens de licitação?",
+    "persona": "cidadao",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_item_licitacao"
+    ],
+    "sql_features": [
+      "count",
+      "distinct",
+      "inner_join"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT COUNT(DISTINCT il.unidade_de_medida) AS qtd FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_item_licitacao.unidade_de_medida",
+        "dim_item_licitacao.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'unidades de medida distintas': COUNT(DISTINCT unidade_de_medida) juntando dim_item_licitacao a fato_licitacao. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select count(distinct dim_item_licitacao.unidade_de_medida) as qtd from dim_item_licitacao join fato_licitacao on dim_item_licitacao.fato_licitacao_id = fato_licitacao.id",
+      "trap_notes": "dim_item_licitacao liga-se a fato_licitacao por fato_licitacao_id = id.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(il.unidade_de_medida) AS qtd FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id",
+        "fix_rationale": "COUNT sem DISTINCT conta ocorrências. Acrescento DISTINCT."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(DISTINCT il.unidade_medida) AS qtd FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id",
+        "fix_rationale": "O erro aponta coluna inexistente 'il.unidade_medida'. A coluna correta é 'unidade_de_medida'."
+      }
+    }
+  },
+  {
+    "id": "B35-M03",
+    "input": "Quantas notas fiscais distintas há nas despesas?",
+    "persona": "auditor",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_nota_fiscal"
+    ],
+    "sql_features": [
+      "count",
+      "distinct",
+      "inner_join"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT COUNT(DISTINCT nf.nota_fiscal) AS qtd FROM dim_nota_fiscal nf INNER JOIN fato_despesa d ON nf.fato_despesa_id = d.id",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_nota_fiscal.nota_fiscal",
+        "dim_nota_fiscal.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'notas fiscais distintas': COUNT(DISTINCT nota_fiscal) juntando dim_nota_fiscal a fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select count(distinct dim_nota_fiscal.nota_fiscal) as qtd from dim_nota_fiscal join fato_despesa on dim_nota_fiscal.fato_despesa_id = fato_despesa.id",
+      "trap_notes": "dim_nota_fiscal liga-se a fato_despesa por fato_despesa_id = id.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(nf.nota_fiscal) AS qtd FROM dim_nota_fiscal nf INNER JOIN fato_despesa d ON nf.fato_despesa_id = d.id",
+        "fix_rationale": "COUNT sem DISTINCT conta ocorrências. Acrescento DISTINCT."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(DISTINCT nf.notafiscal) AS qtd FROM dim_nota_fiscal nf INNER JOIN fato_despesa d ON nf.fato_despesa_id = d.id",
+        "fix_rationale": "O erro aponta coluna inexistente 'nf.notafiscal'. A coluna correta é 'nota_fiscal'."
+      }
+    }
+  },
+  {
+    "id": "B35-M04",
+    "input": "Mostre o total liquidado por mês, considerando a data de liquidação dos empenhos, em ordem cronológica.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_empenho_subempenho"
+    ],
+    "sql_features": [
+      "sum",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "join",
+      "serie_temporal"
+    ],
+    "gold_sql": "SELECT EXTRACT(MONTH FROM es.data_liquidacao) AS mes, SUM(es.valor_liquidado) AS total FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.data_liquidacao IS NOT NULL GROUP BY EXTRACT(MONTH FROM es.data_liquidacao) ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "total"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_empenho_subempenho.data_liquidacao",
+        "dim_empenho_subempenho.valor_liquidado",
+        "dim_empenho_subempenho.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'liquidado por mês': SUM(valor_liquidado) por mês de data_liquidacao, juntando à fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN e GROUP BY, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select extract(month from dim_empenho_subempenho.data_liquidacao) as mes, sum(dim_empenho_subempenho.valor_liquidado) as total from dim_empenho_subempenho join fato_despesa on dim_empenho_subempenho.fato_despesa_id = fato_despesa.id where dim_empenho_subempenho.data_liquidacao is not null group by extract(month from dim_empenho_subempenho.data_liquidacao) order by mes asc",
+      "trap_notes": "Filtro data_liquidacao IS NOT NULL para não criar grupo de mês nulo.",
+      "tiebreaker_rationale": "A chave 'mes' é única após o GROUP BY; ORDER BY mes ASC já é determinístico.",
+      "self_correction": {
+        "flawed_sql": "SELECT EXTRACT(MONTH FROM es.data_liquidacao) AS mes, SUM(es.valor_liquidado) AS total FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id GROUP BY EXTRACT(MONTH FROM es.data_liquidacao) ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro IS NOT NULL, empenhos sem liquidação viram um grupo de mês nulo. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT EXTRACT(MONTH FROM es.data_liquidacao) AS mes, SUM(es.valor_liquidado) AS total FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.data_liquidacao IS NOT NULL GROUP BY EXTRACT(MES FROM es.data_liquidacao) ORDER BY mes ASC",
+        "fix_rationale": "'MES' não é um campo válido de EXTRACT; o correto é 'MONTH'. Corrijo."
+      }
+    }
+  },
+  {
+    "id": "B35-M05",
+    "input": "Liste as 10 unidades gestoras com a maior despesa individual. Mostre o nome e o maior valor.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_unidade_gestora"
+    ],
+    "sql_features": [
+      "max",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT ug.nome, MAX(d.valor) AS maior FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.municipio = ug.municipio AND d.exercicio = ug.exercicio AND d.unidade_gestora_id = ug.id GROUP BY ug.nome ORDER BY maior DESC, ug.nome ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "nome",
+        "maior"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_unidade_gestora.nome",
+        "fato_despesa.valor",
+        "fato_despesa.unidade_gestora_id = dim_unidade_gestora.id"
+      ],
+      "schema_links_rationale": "'maior despesa individual por unidade': MAX(valor) por nome da unidade, via JOIN com a chave composta. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select dim_unidade_gestora.nome, max(fato_despesa.valor) as maior from fato_despesa join dim_unidade_gestora on fato_despesa.municipio = dim_unidade_gestora.municipio and fato_despesa.exercicio = dim_unidade_gestora.exercicio and fato_despesa.unidade_gestora_id = dim_unidade_gestora.id group by dim_unidade_gestora.nome order by maior desc, nome asc limit 10",
+      "trap_notes": "JOIN com a chave composta (municipio, exercicio, id).",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por maior DESC e ug.nome ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT ug.nome, MAX(d.valor) AS maior FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.unidade_gestora_id = ug.id GROUP BY ug.nome ORDER BY maior DESC, ug.nome ASC LIMIT 10",
+        "fix_rationale": "O JOIN só por id mistura municípios. Acrescento municipio e exercicio."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT ug.nome, MAX(d.valor) AS maior FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.municipio = ug.municipio AND d.exercicio = ug.exercicio AND d.unidade_gestora_id = ug.id GROUP BY ug.id ORDER BY maior DESC, ug.nome ASC LIMIT 10",
+        "fix_rationale": "ug.nome no SELECT não está em GROUP BY nem em agregação. Agrupo por ug.nome."
+      }
+    }
+  },
+  {
+    "id": "B35-M06",
+    "input": "Some a quantidade de itens de licitação por produto. Liste os 10 produtos com maior quantidade total.",
+    "persona": "cidadao",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_item_licitacao"
+    ],
+    "sql_features": [
+      "sum",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT il.produto, SUM(il.quantidade) AS total FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id GROUP BY il.produto ORDER BY total DESC, il.produto ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "produto",
+        "total"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_item_licitacao.produto",
+        "dim_item_licitacao.quantidade",
+        "dim_item_licitacao.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'quantidade total por produto': SUM(quantidade) por produto, juntando à fato_licitacao. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select dim_item_licitacao.produto, sum(dim_item_licitacao.quantidade) as total from dim_item_licitacao join fato_licitacao on dim_item_licitacao.fato_licitacao_id = fato_licitacao.id group by dim_item_licitacao.produto order by total desc, produto asc limit 10",
+      "trap_notes": "dim_item_licitacao liga-se a fato_licitacao por fato_licitacao_id = id.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por total DESC e il.produto ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT il.produto, SUM(il.quantidade) AS total FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id GROUP BY il.produto ORDER BY total DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por total é ambíguo. Acrescento il.produto ASC."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT il.produto, SUM(il.quantidade) AS total FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id GROUP BY il.produto ORDER BY total DESC, il.produto ASC LIMITE 10",
+        "fix_rationale": "A palavra-chave é 'LIMIT', não 'LIMITE'. Corrijo."
+      }
+    }
+  },
+  {
+    "id": "B35-M07",
+    "input": "Liste as 10 marcas de item de despesa com maior valor unitário médio. Mostre a marca e a média.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_item_despesa"
+    ],
+    "sql_features": [
+      "avg",
+      "inner_join",
+      "where",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT it.marca, AVG(it.valor_unitario) AS media FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id WHERE it.marca IS NOT NULL AND it.marca <> '' GROUP BY it.marca ORDER BY media DESC, it.marca ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "marca",
+        "media"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_item_despesa.marca",
+        "dim_item_despesa.valor_unitario",
+        "dim_item_despesa.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'marcas com maior valor unitário médio': AVG(valor_unitario) por marca, ignorando vazias, juntando à fato_despesa. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select dim_item_despesa.marca, avg(dim_item_despesa.valor_unitario) as media from dim_item_despesa join fato_despesa on dim_item_despesa.fato_despesa_id = fato_despesa.id where dim_item_despesa.marca is not null and dim_item_despesa.marca <> '' group by dim_item_despesa.marca order by media desc, marca asc limit 10",
+      "trap_notes": "Filtro marca não vazia para não agregar um grupo em branco.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por media DESC e it.marca ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT it.marca, AVG(it.valor_unitario) AS media FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id GROUP BY it.marca ORDER BY media DESC, it.marca ASC LIMIT 10",
+        "fix_rationale": "Sem o filtro de marca não vazia, um grupo em branco entra no topo. Acrescento WHERE it.marca IS NOT NULL AND it.marca <> ''."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT it.marca, AVG(it.valor_unitario) AS media FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id WHERE it.marca IS NOT NULL AND it.marca <> '' GROUP BY it.marcas ORDER BY media DESC, it.marca ASC LIMIT 10",
+        "fix_rationale": "O erro aponta coluna inexistente 'it.marcas'. A coluna correta é 'marca'."
+      }
+    }
+  },
+  {
+    "id": "B35-M08",
+    "input": "Qual o maior valor global de contrato registrado?",
+    "persona": "cidadao",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_contrato"
+    ],
+    "sql_features": [
+      "max",
+      "inner_join"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT MAX(ct.valor_global) AS maior FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.id",
+    "answer_spec": {
+      "required_columns": [
+        "maior"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_contrato.valor_global",
+        "dim_contrato.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'maior valor global de contrato': MAX(valor_global) de dim_contrato juntando a fato_licitacao. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select max(dim_contrato.valor_global) as maior from dim_contrato join fato_licitacao on dim_contrato.fato_licitacao_id = fato_licitacao.id",
+      "trap_notes": "dim_contrato liga-se a fato_licitacao por fato_licitacao_id = id.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT MAX(ct.valor_global) AS maior FROM dim_contrato ct",
+        "fix_rationale": "Sem o JOIN com fato_licitacao, incluiria contratos sem licitação correspondente; a pergunta trata de contratos de licitações. Acrescento o INNER JOIN."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT MAX(ct.valor_global) AS maior FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.numero",
+        "fix_rationale": "A coluna 'l.numero' não é a chave; a junção é por 'l.id'. Corrijo para = l.id."
+      }
+    }
+  },
+  {
+    "id": "B35-M09",
+    "input": "Qual o menor valor pago, entre os empenhos que tiveram pagamento?",
+    "persona": "auditor",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_empenho_subempenho"
+    ],
+    "sql_features": [
+      "min",
+      "inner_join",
+      "where"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT MIN(es.valor_pago) AS menor FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.valor_pago > 0",
+    "answer_spec": {
+      "required_columns": [
+        "menor"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_empenho_subempenho.valor_pago",
+        "dim_empenho_subempenho.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'menor valor pago entre os que pagaram': MIN(valor_pago) filtrando valor_pago > 0, juntando à fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select min(dim_empenho_subempenho.valor_pago) as menor from dim_empenho_subempenho join fato_despesa on dim_empenho_subempenho.fato_despesa_id = fato_despesa.id where dim_empenho_subempenho.valor_pago > 0",
+      "trap_notes": "Filtro valor_pago > 0 para excluir empenhos não pagos (zero).",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT MIN(es.valor_pago) AS menor FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id",
+        "fix_rationale": "Sem o filtro valor_pago > 0, o MIN retornaria zero (não pagos). Acrescento WHERE valor_pago > 0."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT MIN(es.valor_pago) AS menor FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.valor_pago >",
+        "fix_rationale": "A comparação ficou sem o operando à direita. Completo com 0."
+      }
+    }
+  },
+  {
+    "id": "B35-H01",
+    "input": "Mostre o total depositado por mês e a variação em relação ao mês anterior, em ordem cronológica.",
+    "persona": "cidadao",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_lancamento"
+    ],
+    "sql_features": [
+      "cte",
+      "lag",
+      "window",
+      "sum",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "window",
+      "serie_temporal"
+    ],
+    "gold_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(deposito) AS total FROM fato_lancamento WHERE data IS NOT NULL GROUP BY EXTRACT(MONTH FROM data)) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM m ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "total",
+        "variacao"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_lancamento.data",
+        "fato_lancamento.deposito"
+      ],
+      "schema_links_rationale": "'total depositado por mês e variação': SUM(deposito) por mês de data e LAG sobre os totais. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela LAG. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: agregação mensal + variação (LAG). Igual ao padrão de B32-H09, em\n   fato_lancamento com SUM(deposito).\n2. CTE `m`: SELECT EXTRACT(MONTH FROM data) AS mes, SUM(deposito) AS total\n   FROM fato_lancamento WHERE data IS NOT NULL GROUP BY EXTRACT(MONTH FROM data).\n3. Query externa: SELECT mes, total, total - LAG(total) OVER (ORDER BY mes)\n   AS variacao FROM m.\n4. ORDER BY mes ASC.\n5. Filtros: só IS NOT NULL na data.\n\nEsqueleto:\n  WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(deposito) AS total\n             FROM fato_lancamento WHERE data IS NOT NULL\n             GROUP BY EXTRACT(MONTH FROM data))\n  SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao\n  FROM m ORDER BY mes ASC",
+      "trap_notes": "Filtro data IS NOT NULL. A chave 'mes' é única após o GROUP BY.",
+      "tiebreaker_rationale": "Após o GROUP BY por mês, 'mes' é única; ORDER BY mes ASC é determinístico.",
+      "self_correction": {
+        "flawed_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(deposito) AS total FROM fato_lancamento GROUP BY EXTRACT(MONTH FROM data)) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM m ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro IS NOT NULL, um mês nulo distorce a série. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(deposito) AS total FROM fato_lancamento WHERE data IS NOT NULL GROUP BY EXTRACT(MONTH FROM data)) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM mm ORDER BY mes ASC",
+        "fix_rationale": "O erro aponta relação inexistente 'mm'; a CTE chama-se 'm'. Corrijo."
+      }
+    }
+  },
+  {
+    "id": "B35-H02",
+    "input": "Ranqueie os 10 credores que mais aparecem em despesas, mostrando o credor, a quantidade e a posição.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_despesa"
+    ],
+    "sql_features": [
+      "cte",
+      "rank",
+      "window",
+      "count",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "window",
+      "ranking"
+    ],
+    "gold_sql": "WITH t AS (SELECT credor, COUNT(*) AS qtd FROM fato_despesa GROUP BY credor) SELECT credor, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao FROM t ORDER BY qtd DESC, credor ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "credor",
+        "qtd",
+        "posicao"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_despesa.credor"
+      ],
+      "schema_links_rationale": "'credores que mais aparecem': COUNT(*) por credor numa CTE e RANK() sobre a contagem, top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela RANK. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: rank sobre contagem por grupo + top-N. COUNT(*) por credor em CTE;\n   RANK() externo.\n2. CTE `t`: SELECT credor, COUNT(*) AS qtd FROM fato_despesa GROUP BY credor.\n3. Query externa: SELECT credor, qtd, RANK() OVER (ORDER BY qtd DESC) AS\n   posicao FROM t.\n4. ORDER BY qtd DESC, credor ASC + LIMIT 10.\n5. Filtros: nenhum.\n\nEsqueleto:\n  WITH t AS (SELECT credor, COUNT(*) AS qtd FROM fato_despesa GROUP BY credor)\n  SELECT credor, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao\n  FROM t ORDER BY qtd DESC, credor ASC LIMIT 10",
+      "trap_notes": "RANK é estável por valor; no ORDER BY final uso credor ASC para estabilizar.",
+      "tiebreaker_rationale": "Há LIMIT 10; no ORDER BY final ordeno por qtd DESC e credor ASC.",
+      "self_correction": {
+        "flawed_sql": "WITH t AS (SELECT credor, COUNT(*) AS qtd FROM fato_despesa GROUP BY credor) SELECT credor, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao FROM t ORDER BY qtd DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por qtd deixa a fronteira ambígua. Acrescento credor ASC."
+      },
+      "error_correction": {
+        "broken_sql": "WITH t AS (SELECT credor, COUNT(*) AS qtd FROM fato_despesa GROUP BY credor) SELECT credor, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao FROM t ORDER BY qtde DESC, credor ASC LIMIT 10",
+        "fix_rationale": "O erro aponta coluna inexistente 'qtde'. O alias é 'qtd'."
+      }
+    }
+  },
+  {
+    "id": "B35-H03",
+    "input": "Divida as receitas orçadas em quartis por valor e mostre, para cada quartil, a quantidade e o valor somado.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_orcamento_receita"
+    ],
+    "sql_features": [
+      "cte",
+      "ntile",
+      "window",
+      "count",
+      "sum",
+      "group_by",
+      "order_by"
+    ],
+    "tags": [
+      "window",
+      "quartil"
+    ],
+    "gold_sql": "WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS quartil FROM fato_orcamento_receita) SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total FROM q GROUP BY quartil ORDER BY quartil ASC",
+    "answer_spec": {
+      "required_columns": [
+        "quartil",
+        "qtd",
+        "total"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_orcamento_receita.valor",
+        "fato_orcamento_receita.id"
+      ],
+      "schema_links_rationale": "'quartis por valor das receitas orçadas': NTILE(4) sobre fato_orcamento_receita ordenado por valor, depois conto e somo por quartil. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela NTILE. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: quartis (NTILE 4) + agregação por bucket, em fato_orcamento_receita.\n2. CTE `q`: SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS\n   quartil FROM fato_orcamento_receita. id ASC desempata.\n3. Query externa: GROUP BY quartil, COUNT(*) AS qtd, SUM(valor) AS total.\n4. ORDER BY quartil ASC.\n5. Filtros: nenhum.\n\nEsqueleto:\n  WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS quartil\n             FROM fato_orcamento_receita)\n  SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total\n  FROM q GROUP BY quartil ORDER BY quartil ASC",
+      "trap_notes": "NTILE precisa de ordenação estável (valor ASC, id ASC).",
+      "tiebreaker_rationale": "No OVER do NTILE ordeno por valor ASC e id ASC para atribuição determinística.",
+      "self_correction": {
+        "flawed_sql": "WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC) AS quartil FROM fato_orcamento_receita) SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total FROM q GROUP BY quartil ORDER BY quartil ASC",
+        "fix_rationale": "NTILE com ORDER BY só por valor é não-determinístico em empates. Acrescento id ASC no OVER."
+      },
+      "error_correction": {
+        "broken_sql": "WITH q AS (SELECT valor, NTILE() OVER (ORDER BY valor ASC, id ASC) AS quartil FROM fato_orcamento_receita) SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total FROM q GROUP BY quartil ORDER BY quartil ASC",
+        "fix_rationale": "NTILE exige o número de faixas como argumento. Corrijo para NTILE(4)."
+      }
+    }
+  },
+  {
+    "id": "B35-H04",
+    "input": "Mostre o valor das licitações abertas por mês e o total acumulado ao longo do ano, em ordem cronológica.",
+    "persona": "cidadao",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_licitacao"
+    ],
+    "sql_features": [
+      "cte",
+      "window",
+      "sum",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "window",
+      "acumulado"
+    ],
+    "gold_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data_abertura) AS mes, SUM(valor) AS total FROM fato_licitacao WHERE data_abertura IS NOT NULL GROUP BY EXTRACT(MONTH FROM data_abertura)) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "total",
+        "acumulado"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_licitacao.data_abertura",
+        "fato_licitacao.valor"
+      ],
+      "schema_links_rationale": "'valor por mês e acumulado': agrego por mês de data_abertura e uso SUM() OVER (ORDER BY mes ...) como soma corrente. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela SUM() OVER com moldura. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: agregação mensal + acumulado (SUM ROWS UNBOUNDED PRECEDING). Mesma\n   estrutura de B32-H05/B33-H05, em fato_licitacao com data_abertura.\n2. CTE `m`: SELECT EXTRACT(MONTH FROM data_abertura) AS mes, SUM(valor) AS\n   total FROM fato_licitacao WHERE data_abertura IS NOT NULL GROUP BY\n   EXTRACT(MONTH FROM data_abertura).\n3. Query externa: SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED\n   PRECEDING AND CURRENT ROW) AS acumulado.\n4. ORDER BY mes ASC. Pós-GROUP BY 'mes' é único.\n5. Filtros: só IS NOT NULL na data.\n\nEsqueleto:\n  WITH m AS (SELECT EXTRACT(MONTH FROM data_abertura) AS mes, SUM(valor) AS total\n             FROM fato_licitacao WHERE data_abertura IS NOT NULL\n             GROUP BY EXTRACT(MONTH FROM data_abertura))\n  SELECT mes, total,\n         SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado\n  FROM m ORDER BY mes ASC",
+      "trap_notes": "A moldura ROWS UNBOUNDED PRECEDING..CURRENT ROW define o acumulado.",
+      "tiebreaker_rationale": "Após o GROUP BY por mês, 'mes' é única; ORDER BY mes ASC é determinístico.",
+      "self_correction": {
+        "flawed_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data_abertura) AS mes, SUM(valor) AS total FROM fato_licitacao GROUP BY EXTRACT(MONTH FROM data_abertura)) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro data_abertura IS NOT NULL, um mês nulo distorce a série. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data_abertura) AS mes, SUM(valor) AS total FROM fato_licitacao WHERE data_abertura IS NOT NULL GROUP BY EXTRACT(MONTH FROM data_abertura)) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m ORDER BY mes ASC",
+        "fix_rationale": "Falta o 'BETWEEN' na moldura (ROWS BETWEEN ... AND ...). Acrescento BETWEEN."
+      }
+    }
+  },
+  {
+    "id": "B35-H05",
+    "input": "Mostre a participação percentual de cada fonte de recursos na receita arrecadada (10 maiores), com a fonte, o total e o percentual.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_receita"
+    ],
+    "sql_features": [
+      "cte",
+      "window",
+      "sum",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "window",
+      "percentual"
+    ],
+    "gold_sql": "WITH t AS (SELECT fonte_de_recursos, SUM(valor) AS total FROM fato_receita GROUP BY fonte_de_recursos) SELECT fonte_de_recursos, total, ROUND(100.0 * total / SUM(total) OVER (), 2) AS pct FROM t ORDER BY total DESC, fonte_de_recursos ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "fonte_de_recursos",
+        "total",
+        "pct"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_receita.fonte_de_recursos",
+        "fato_receita.valor"
+      ],
+      "schema_links_rationale": "'participação percentual por fonte, top 10': SUM(valor) por fonte numa CTE e divisão pelo total geral com SUM(total) OVER (). Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela SUM() OVER (). NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: percentual por grupo + top-N. SUM(valor) por fonte_de_recursos\n   (plural, em fato_receita) em CTE; denominador via SUM(total) OVER ().\n2. CTE `t`: SELECT fonte_de_recursos, SUM(valor) AS total FROM fato_receita\n   GROUP BY fonte_de_recursos.\n3. Query externa: ROUND(100.0 * total / SUM(total) OVER (), 2) AS pct.\n4. ORDER BY total DESC, fonte_de_recursos ASC + LIMIT 10.\n5. Filtros: nenhum. Atenção: em fato_receita a coluna é plural ('fonte_de_recursos').\n\nEsqueleto:\n  WITH t AS (SELECT fonte_de_recursos, SUM(valor) AS total\n             FROM fato_receita GROUP BY fonte_de_recursos)\n  SELECT fonte_de_recursos, total, ROUND(100.0 * total / SUM(total) OVER (), 2) AS pct\n  FROM t ORDER BY total DESC, fonte_de_recursos ASC LIMIT 10",
+      "trap_notes": "Em fato_receita a coluna é 'fonte_de_recursos' (plural). SUM(total) OVER () dá o total geral.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por total DESC e fonte_de_recursos ASC.",
+      "self_correction": {
+        "flawed_sql": "WITH t AS (SELECT fonte_de_recursos, SUM(valor) AS total FROM fato_receita GROUP BY fonte_de_recursos) SELECT fonte_de_recursos, total, ROUND(100.0 * total / SUM(total) OVER (), 2) AS pct FROM t ORDER BY total DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por total deixa a fronteira ambígua. Acrescento fonte_de_recursos ASC."
+      },
+      "error_correction": {
+        "broken_sql": "WITH t AS (SELECT fonte_de_recursos, SUM(valor) AS total FROM fato_receita GROUP BY fonte_de_recursos) SELECT fonte_de_recursos, total, ROUND(100.0 * total / SUM(total) OVER (), 2) AS pct FROM t ORDER BY total DESC, fonte_de_recurso ASC LIMIT 10",
+        "fix_rationale": "O erro aponta coluna inexistente 'fonte_de_recurso' (singular). Em fato_receita é 'fonte_de_recursos' (plural)."
+      }
+    }
+  },
+  {
+    "id": "B35-H06",
+    "input": "Para cada modalidade de licitação, mostre a de maior valor usando ROW_NUMBER, exibindo a modalidade, o objeto e o valor.",
+    "persona": "cidadao",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_licitacao"
+    ],
+    "sql_features": [
+      "cte",
+      "row_number",
+      "window",
+      "order_by"
+    ],
+    "tags": [
+      "window",
+      "ranking"
+    ],
+    "gold_sql": "WITH r AS (SELECT modalidade, objeto, valor, ROW_NUMBER() OVER (PARTITION BY modalidade ORDER BY valor DESC, id ASC) AS rn FROM fato_licitacao) SELECT modalidade, objeto, valor FROM r WHERE rn = 1 ORDER BY valor DESC, modalidade ASC",
+    "answer_spec": {
+      "required_columns": [
+        "modalidade",
+        "objeto",
+        "valor"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_licitacao.modalidade",
+        "fato_licitacao.objeto",
+        "fato_licitacao.valor",
+        "fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'maior licitação por modalidade': particiono por modalidade e pego a de maior valor com ROW_NUMBER. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela ROW_NUMBER. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: top-1 por grupo via ROW_NUMBER, sem JOIN. modalidade, objeto e\n   valor estão todos em fato_licitacao.\n2. CTE `r`: SELECT modalidade, objeto, valor, ROW_NUMBER() OVER (PARTITION BY\n   modalidade ORDER BY valor DESC, id ASC) AS rn FROM fato_licitacao. id ASC\n   desempata.\n3. Query externa: WHERE rn = 1.\n4. ORDER BY valor DESC, modalidade ASC.\n5. Filtros: nenhum.\n\nEsqueleto:\n  WITH r AS (\n    SELECT modalidade, objeto, valor,\n           ROW_NUMBER() OVER (PARTITION BY modalidade\n                              ORDER BY valor DESC, id ASC) AS rn\n    FROM fato_licitacao\n  )\n  SELECT modalidade, objeto, valor FROM r WHERE rn = 1\n  ORDER BY valor DESC, modalidade ASC",
+      "trap_notes": "OVER precisa de desempate por id.",
+      "tiebreaker_rationale": "No OVER ordeno por valor DESC e id ASC; no ORDER BY final, valor DESC, modalidade ASC.",
+      "self_correction": {
+        "flawed_sql": "WITH r AS (SELECT modalidade, objeto, valor, ROW_NUMBER() OVER (PARTITION BY modalidade ORDER BY valor DESC) AS rn FROM fato_licitacao) SELECT modalidade, objeto, valor FROM r WHERE rn = 1 ORDER BY valor DESC, modalidade ASC",
+        "fix_rationale": "O OVER ordena só por valor; em empates o ROW_NUMBER fica ambíguo. Acrescento id ASC."
+      },
+      "error_correction": {
+        "broken_sql": "WITH r AS (SELECT modalidade, objeto, valor, ROW_NUMBER() OVER (PARTITION BY modalidade ORDER BY valor DESC, id ASC) AS rn FROM fato_licitacao) SELECT modalidade, objeto, valor FROM r WHERE rn == 1 ORDER BY valor DESC, modalidade ASC",
+        "fix_rationale": "Em SQL a igualdade é '=', não '=='. Corrijo para rn = 1."
+      }
+    }
+  },
+  {
+    "id": "B35-H07",
+    "input": "Liste as 10 receitas com valor acima da média geral, mostrando o nome e o valor.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_receita"
+    ],
+    "sql_features": [
+      "subquery",
+      "where",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "subquery",
+      "ranking"
+    ],
+    "gold_sql": "SELECT nome, valor FROM fato_receita WHERE valor > (SELECT AVG(valor) FROM fato_receita) ORDER BY valor DESC, id ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "nome",
+        "valor"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_receita.nome",
+        "fato_receita.valor",
+        "fato_receita.id"
+      ],
+      "schema_links_rationale": "'receitas acima da média geral': filtro valor > (subconsulta AVG(valor)). Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Usa subconsulta escalar no WHERE. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: top-N global filtrado por média (mesmo de B28-H02/B32-H03/B33-H11,\n   em fato_receita).\n2. Subquery scalar: (SELECT AVG(valor) FROM fato_receita) — sem filtro.\n3. Query externa: SELECT nome, valor FROM fato_receita WHERE valor > (avg).\n4. ORDER BY valor DESC, id ASC + LIMIT 10.\n5. Filtros: nenhum.\n\nEsqueleto:\n  SELECT nome, valor FROM fato_receita\n  WHERE valor > (SELECT AVG(valor) FROM fato_receita)\n  ORDER BY valor DESC, id ASC LIMIT 10",
+      "trap_notes": "A média é sobre toda a tabela (sem filtro), coerente com 'média geral'.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por valor DESC e id ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT nome, valor FROM fato_receita WHERE valor > (SELECT AVG(valor) FROM fato_receita) ORDER BY valor DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por valor é ambíguo. Acrescento id ASC."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT nome, valor FROM fato_receita WHERE valor > (SELECT AVG(valor) FROM fato_receita)) ORDER BY valor DESC, id ASC LIMIT 10",
+        "fix_rationale": "Há um parêntese de fechamento a mais após a subconsulta, causando erro de sintaxe. Removo o parêntese extra."
+      }
+    }
+  },
+  {
+    "id": "B35-H08",
+    "input": "Quantas modalidades de licitação têm valor médio acima de 100 mil?",
+    "persona": "auditor",
+    "phrasing_style": "interrogativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_licitacao"
+    ],
+    "sql_features": [
+      "subquery",
+      "group_by",
+      "having",
+      "count",
+      "avg"
+    ],
+    "tags": [
+      "subquery",
+      "having"
+    ],
+    "gold_sql": "SELECT COUNT(*) AS qtd FROM (SELECT modalidade, AVG(valor) AS media FROM fato_licitacao GROUP BY modalidade HAVING AVG(valor) > 100000) sub",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_licitacao.modalidade",
+        "fato_licitacao.valor"
+      ],
+      "schema_links_rationale": "'quantas modalidades com média acima de 100 mil': subconsulta agrupa por modalidade com HAVING AVG(valor) > 100000, e conto as linhas. Sem filtro de município/ano.",
+      "classification_rationale": "Usa subconsulta no FROM. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: contar grupos que passam de um limiar de agregação, com AVG no\n   HAVING (variante de B32-H08/B34-H08).\n2. Subquery `sub`: SELECT modalidade, AVG(valor) AS media FROM fato_licitacao\n   GROUP BY modalidade HAVING AVG(valor) > 100000.\n3. Query externa: SELECT COUNT(*) AS qtd FROM (sub).\n4. Sem ORDER BY/LIMIT (escalar).\n5. Filtros: nenhum (HAVING dentro da subquery).\n\nEsqueleto:\n  SELECT COUNT(*) AS qtd FROM (\n    SELECT modalidade, AVG(valor) AS media\n    FROM fato_licitacao GROUP BY modalidade\n    HAVING AVG(valor) > 100000\n  ) sub",
+      "trap_notes": "Para contar grupos (modalidades) acima do limiar de média, envolvo o GROUP BY/HAVING numa subconsulta.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(DISTINCT modalidade) AS qtd FROM fato_licitacao WHERE valor > 100000",
+        "fix_rationale": "Isso conta modalidades com alguma licitação acima de 100 mil, não modalidades cuja MÉDIA passa de 100 mil. Uso subconsulta com GROUP BY/HAVING sobre a média."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(*) AS qtd FROM (SELECT modalidade, AVG(valor) AS media FROM fato_licitacao GROUP BY modalidade HAVING AVG(valor) > 100000) AS",
+        "fix_rationale": "O alias da subconsulta ficou vazio após 'AS'. Dou um nome ao alias (ex.: 'sub')."
+      }
+    }
+  },
+  {
+    "id": "B35-E01",
+    "input": "Quantos lançamentos têm apenas depósito (depósito positivo e retirada zero)?",
+    "persona": "cidadao",
+    "phrasing_style": "interrogativo",
+    "difficulty": "easy",
+    "tables": [
+      "fato_lancamento"
+    ],
+    "sql_features": [
+      "count",
+      "where"
+    ],
+    "tags": [
+      "agregacao",
+      "filtro_valor"
+    ],
+    "gold_sql": "SELECT COUNT(*) AS qtd FROM fato_lancamento WHERE deposito > 0 AND retirada = 0",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_lancamento.deposito",
+        "fato_lancamento.retirada"
+      ],
+      "schema_links_rationale": "'apenas depósito': COUNT(*) com deposito > 0 e retirada = 0. Sem município nem ano.",
+      "classification_rationale": "Uma tabela, filtro composto simples. EASY.",
+      "intermediate_representation": null,
+      "trap_notes": "'apenas depósito' = tem depósito positivo E retirada zero (duas condições).",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(*) AS qtd FROM fato_lancamento WHERE deposito > 0",
+        "fix_rationale": "Faltou a condição de retirada zero ('apenas' depósito). Acrescento AND retirada = 0."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(*) AS qtd FROM fato_lancamento WHERE deposito > 0 AND retiradas = 0",
+        "fix_rationale": "O erro aponta coluna inexistente 'retiradas'. A coluna correta é 'retirada'."
+      }
+    }
+  }
+]

@@ -1,0 +1,166 @@
+[
+ {
+  "id": "B14-M04",
+  "input": "Mostre o total empenhado por mês em São Tiago em 2025, em ordem cronológica.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "extract",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "temporal",
+   "agregacao"
+  ],
+  "gold_sql": "SELECT EXTRACT(MONTH FROM data_do_empenho)::int AS mes, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São Tiago' AND exercicio = 2025 AND data_do_empenho IS NOT NULL GROUP BY mes ORDER BY mes ASC",
+  "answer_spec": {
+   "required_columns": [
+    "mes",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.data_do_empenho",
+    "fato_despesa.valor",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'São Tiago'",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo despesas por mês de empenho (EXTRACT de data_do_empenho); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, EXTRACT + GROUP BY, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select extract(month from data_do_empenho)::int as mes, sum(valor) as total from fato_despesa where municipio = 'São Tiago' and exercicio = 2025 and data_do_empenho is not null group by mes order by mes asc",
+   "trap_notes": "Uso data_do_empenho e cast ::int no mês.",
+   "tiebreaker_rationale": "Mês único após GROUP BY; ORDER BY mes ASC basta.",
+   "self_correction": {
+    "flawed_sql": "SELECT EXTRACT(MONTH FROM data_do_empenho) AS mes, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São Tiago' AND exercicio = 2025 AND data_do_empenho IS NOT NULL GROUP BY mes ORDER BY mes ASC",
+    "fix_rationale": "EXTRACT retorna numeric; faço cast ::int."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT EXTRACT(MONTH FROM data_do_empenho)::int AS mes, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São Tiago' AND exercicio = 2025 AND data_do_empenho IS NOT NULL GROUP mes ORDER BY mes ASC",
+    "fix_rationale": "Erro de sintaxe: 'GROUP mes' sem o BY. Corrijo para GROUP BY mes."
+   }
+  }
+ },
+ {
+  "id": "B14-H02",
+  "input": "Quais municípios registraram licitações na modalidade Concorrência em 2025?",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_licitacao"
+  ],
+  "sql_features": [
+   "subquery",
+   "distinct",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "subquery",
+   "comparacao"
+  ],
+  "gold_sql": "SELECT DISTINCT municipio FROM fato_licitacao WHERE exercicio = 2025 AND municipio IN (SELECT municipio FROM fato_licitacao WHERE exercicio = 2025 AND modalidade = 'Concorrência') ORDER BY municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.0,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_licitacao.municipio",
+    "fato_licitacao.modalidade",
+    "fato_licitacao.exercicio",
+    "'Concorrência'",
+    "2025"
+   ],
+   "schema_links_rationale": "Municípios com Concorrência: os municípios cujo nome aparece no conjunto de municípios com modalidade 'Concorrência' (subconsulta IN).",
+   "classification_rationale": "Usa subconsulta no IN. NESTED (hard).",
+   "intermediate_representation": "select distinct municipio from fato_licitacao where exercicio = 2025 and municipio in (select municipio from fato_licitacao where exercicio = 2025 and modalidade = 'Concorrência') order by municipio asc",
+   "trap_notes": "Uso DISTINCT para listar cada município uma vez; a subconsulta IN restringe aos que tiveram Concorrência.",
+   "tiebreaker_rationale": "ORDER BY municipio ASC sobre a coluna única.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio FROM fato_licitacao WHERE exercicio = 2025 AND modalidade = 'Concorrência' ORDER BY municipio ASC",
+    "fix_rationale": "Sem DISTINCT, um município com várias Concorrências apareceria repetido. Embora esta forma direta também responda, adiciono DISTINCT (ou uso a subconsulta IN) para uma lista única de municípios."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT DISTINCT municipio FROM fato_licitacao WHERE exercicio = 2025 AND municipio IN (SELECT municipio FROM fato_licitacao WHERE exercicio = 2025 AND modalidades = 'Concorrência') ORDER BY municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'modalidades' na subconsulta. A coluna é 'modalidade'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B14-H03",
+  "input": "Quais os 5 maiores contratos por valor global em 2025? Mostre o município, o contratado e o valor.",
+  "persona": "auditor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "dim_contrato",
+   "fato_licitacao"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "inner_join",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking",
+   "join"
+  ],
+  "gold_sql": "WITH contratos AS (SELECT l.municipio, c.contratado, c.valor_global, ROW_NUMBER() OVER (ORDER BY c.valor_global DESC, c.fato_licitacao_id ASC, c.seq ASC) AS rn FROM dim_contrato c INNER JOIN fato_licitacao l ON c.fato_licitacao_id = l.id WHERE l.exercicio = 2025 AND c.valor_global IS NOT NULL) SELECT municipio, contratado, valor_global FROM contratos WHERE rn <= 5 ORDER BY valor_global DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "contratado",
+    "valor_global"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "dim_contrato.contratado",
+    "dim_contrato.valor_global",
+    "dim_contrato.fato_licitacao_id = fato_licitacao.id",
+    "fato_licitacao.municipio",
+    "fato_licitacao.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Os contratos estão em dim_contrato, ligados a fato_licitacao por fato_licitacao_id = id (município). Ranqueio por valor_global e pego os 5 maiores.",
+   "classification_rationale": "Usa CTE, JOIN e ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with contratos as (select l.municipio, c.contratado, c.valor_global, row_number() over (order by c.valor_global desc, c.fato_licitacao_id asc, c.seq asc) as rn from dim_contrato c join fato_licitacao l on c.fato_licitacao_id = l.id where l.exercicio = 2025 and c.valor_global is not null) select municipio, contratado, valor_global from contratos where rn <= 5 order by valor_global desc, municipio asc",
+   "trap_notes": "dim_contrato tem chave composta (fato_licitacao_id, seq); uso ambas como desempate no ROW_NUMBER. Filtro valor_global IS NOT NULL.",
+   "tiebreaker_rationale": "No OVER: valor_global DESC, fato_licitacao_id ASC, seq ASC; saída: valor_global DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH contratos AS (SELECT l.municipio, c.contratado, c.valor_global, ROW_NUMBER() OVER (ORDER BY c.valor_global DESC) AS rn FROM dim_contrato c INNER JOIN fato_licitacao l ON c.fato_licitacao_id = l.id WHERE l.exercicio = 2025 AND c.valor_global IS NOT NULL) SELECT municipio, contratado, valor_global FROM contratos WHERE rn <= 5 ORDER BY valor_global DESC, municipio ASC",
+    "fix_rationale": "ROW_NUMBER com só valor_global DESC é não-determinístico em empates. Adiciono fato_licitacao_id ASC, seq ASC no OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH contratos AS (SELECT l.municipio, c.contratado, c.valor_global, ROW_NUMBER() OVER (ORDER BY c.valor_global DESC, c.fato_licitacao_id ASC, c.seq ASC) AS rn FROM dim_contrato c INNER JOIN fato_licitacao l ON c.fato_licitacao_id = l.id WHERE l.exercicio = 2025 AND c.valor_global IS NOT NULL) SELECT municipio, contratado, valor_global FROM contratos WHERE rn <= 5 ORDER BY valor_globall DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'valor_globall' no ORDER BY. A coluna é 'valor_global'. Corrijo o nome."
+   }
+  }
+ }
+]

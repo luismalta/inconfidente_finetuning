@@ -1,0 +1,278 @@
+[
+ {
+  "id": "B15-E03",
+  "input": "Qual o maior valor de receita individual em São João del Rei em 2025?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "max",
+   "where"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT MAX(valor) AS maior FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+  "answer_spec": {
+   "required_columns": [
+    "maior"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "irrelevant"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.valor",
+    "fato_receita.municipio",
+    "fato_receita.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Maior valor de receita' pede MAX(fato_receita.valor); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "MAX sobre as linhas brutas.",
+   "tiebreaker_rationale": null,
+   "self_correction": {
+    "flawed_sql": "SELECT MIN(valor) AS maior FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+    "fix_rationale": "A pergunta pede o maior valor, mas o SQL usa MIN. Troco para MAX."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT MAX(vlr) AS maior FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+    "fix_rationale": "O erro indica coluna inexistente 'vlr'. A coluna é 'valor'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B15-M03",
+  "input": "Quais municípios investiram mais de 1 milhão em saúde em 2025?",
+  "persona": "jornalista",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "ilike",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em saúde por município com filtro de mais de 1 milhão: SUM(valor) por municipio, função saúde, HAVING.",
+   "classification_rationale": "Uma tabela, GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select municipio, sum(valor) as total from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio having sum(valor) > 1000000 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '10 - SA_DE%' captura '10 - SAÚDE'/'10 - SAUDE'.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao = '10 - SAÚDE' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Igualdade exata em '10 - SAÚDE' ignora '10 - SAUDE'. Troco por ILIKE '10 - SA_DE%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 ORDER BY total DESC, municipios ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'municipios' no ORDER BY. A coluna é 'municipio'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B15-M04",
+  "input": "Qual o total pago em despesas, tratando nulos como zero, por função (código) em Carandaí em 2025?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "dim_empenho_subempenho",
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "coalesce",
+   "substring",
+   "inner_join",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "join",
+   "agregacao",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT SUBSTRING(d.funcao FROM 1 FOR 2) AS codigo, SUM(COALESCE(s.valor_pago, 0)) AS total_pago FROM dim_empenho_subempenho s INNER JOIN fato_despesa d ON s.fato_despesa_id = d.id WHERE d.municipio = 'Carandaí' AND d.exercicio = 2025 GROUP BY codigo ORDER BY total_pago DESC, codigo ASC",
+  "answer_spec": {
+   "required_columns": [
+    "codigo",
+    "total_pago"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "dim_empenho_subempenho.valor_pago",
+    "dim_empenho_subempenho.fato_despesa_id = fato_despesa.id",
+    "fato_despesa.funcao",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'Carandaí'",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo valor_pago (com COALESCE para nulos = 0) por código de função; junto dim_empenho_subempenho e fato_despesa (que tem funcao e município).",
+   "classification_rationale": "Requer JOIN + GROUP BY, sem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select substring(d.funcao from 1 for 2) as codigo, sum(coalesce(s.valor_pago,0)) as total_pago from dim_empenho_subempenho s join fato_despesa d on s.fato_despesa_id = d.id where d.municipio = 'Carandaí' and d.exercicio = 2025 group by codigo order by total_pago desc, codigo asc",
+   "trap_notes": "TRAP estágios: uso valor_pago com COALESCE(...,0). TRAP funcao: agrupo pelo código de 2 dígitos (SUBSTRING) da funcao em fato_despesa.",
+   "tiebreaker_rationale": "ORDER BY total_pago DESC + codigo ASC.",
+   "self_correction": {
+    "flawed_sql": "SELECT SUBSTRING(d.funcao FROM 1 FOR 2) AS codigo, SUM(s.valor_pago) AS total_pago FROM dim_empenho_subempenho s INNER JOIN fato_despesa d ON s.fato_despesa_id = d.id WHERE d.municipio = 'Carandaí' AND d.exercicio = 2025 GROUP BY codigo ORDER BY total_pago DESC, codigo ASC",
+    "fix_rationale": "A pergunta pede tratar valor_pago nulo como zero. Envolvo com COALESCE(s.valor_pago, 0)."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT SUBSTRING(d.funcao FROM 1 FOR 2) AS codigo, SUM(COALESCE(s.valor_pago, 0)) AS total_pago FROM dim_empenho_subempenho s INNER JOIN fato_despesa d ON s.fato_despesa_id = d.id WHERE d.municipio = 'Carandaí' AND d.exercicio = 2025 GROUP BY codigos ORDER BY total_pago DESC, codigo ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'codigos' no GROUP BY. O alias é 'codigo'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B15-H01",
+  "input": "Divida os municípios em quartis pela receita total de 2025 usando NTILE, mostrando o município, o total e o quartil.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "cte",
+   "ntile",
+   "window",
+   "sum",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking"
+  ],
+  "gold_sql": "WITH t AS (SELECT municipio, SUM(valor) AS total FROM fato_receita WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total, NTILE(4) OVER (ORDER BY total DESC, municipio ASC) AS quartil FROM t ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total",
+    "quartil"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.municipio",
+    "fato_receita.valor",
+    "fato_receita.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo a receita por município (CTE) e divido em 4 quartis com NTILE(4).",
+   "classification_rationale": "Usa CTE e NTILE. NESTED (hard).",
+   "intermediate_representation": "with t as (select municipio, sum(valor) as total from fato_receita where exercicio = 2025 group by municipio) select municipio, total, ntile(4) over (order by total desc, municipio asc) as quartil from t order by total desc, municipio asc",
+   "trap_notes": "NTILE precisa de ordenação determinística para faixas estáveis.",
+   "tiebreaker_rationale": "No OVER: total DESC + municipio ASC (tiebreaker para NTILE); saída repete a ordem.",
+   "self_correction": {
+    "flawed_sql": "WITH t AS (SELECT municipio, SUM(valor) AS total FROM fato_receita WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total, NTILE(4) OVER (ORDER BY total DESC) AS quartil FROM t ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "NTILE com só total DESC é não-determinístico em empates. Adiciono municipio ASC no OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH t AS (SELECT municipio, SUM(valor) AS total FROM fato_receita WHERE exercicio = 2025 GROUP BY municipio) SELECT municipio, total, NTILE(4) OVER (ORDER BY total DESC, municipio ASC) AS quartil FROM t ORDER BY totall DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'totall' no ORDER BY. O alias é 'total'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B15-H03",
+  "input": "Quais municípios gastaram em saúde acima da média de gasto em saúde dos municípios em 2025? Mostre o total.",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "subquery",
+   "ilike",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "cte",
+   "subquery",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "WITH saude AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM saude WHERE total > (SELECT AVG(total) FROM saude) ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em saúde por município (CTE) e comparação de cada total com a média desses totais (subconsulta escalar).",
+   "classification_rationale": "Usa CTE e subconsulta escalar no WHERE. NESTED (hard).",
+   "intermediate_representation": "with saude as (select municipio, sum(valor) as total from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio) select municipio, total from saude where total > (select avg(total) from saude) order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '10 - SA_DE%' soma as variantes. A média é sobre os totais por município (a CTE).",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH saude AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM saude WHERE total > AVG(total) ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Não se pode usar AVG(total) diretamente no WHERE. Comparo com a subconsulta (SELECT AVG(total) FROM saude)."
+   },
+   "error_correction": {
+    "broken_sql": "WITH saude AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM saude WHERE total > (SELECT AVG(total) FROM saudee) ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O erro indica relação inexistente 'saudee' na subconsulta. A CTE é 'saude'. Corrijo o nome."
+   }
+  }
+ }
+]

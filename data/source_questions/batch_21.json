@@ -1,0 +1,58 @@
+[
+ {
+  "id": "B21-H04",
+  "input": "Quais municípios gastaram mais de 2 milhões tanto em saúde quanto em educação em 2025? Ordene alfabeticamente.",
+  "persona": "auditor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "intersect",
+   "ilike",
+   "sum",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "intersect",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 INTERSECT SELECT municipio FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 ORDER BY municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.0,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Municípios com >2mi em saúde E em educação: dois conjuntos (um por função, com HAVING) combinados por INTERSECT.",
+   "classification_rationale": "Usa INTERSECT entre duas agregações. NESTED (hard).",
+   "intermediate_representation": "select municipio from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio having sum(valor) > 2000000 intersect select municipio from fato_despesa where funcao ilike '12 - EDUCA%' and exercicio = 2025 group by municipio having sum(valor) > 2000000 order by municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE captura variantes de saúde e educação. INTERSECT devolve municípios nos dois conjuntos.",
+   "tiebreaker_rationale": "ORDER BY municipio ASC sobre a coluna única.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 INTERSECT SELECT municipio FROM fato_despesa WHERE funcao = '12 - EDUCAÇÃO' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 ORDER BY municipio ASC",
+    "fix_rationale": "O segundo ramo usa igualdade exata, perdendo a variante sem acento. Troco por ILIKE '12 - EDUCA%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 INTERSECT SELECT municipio, SUM(valor) FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 ORDER BY municipio ASC",
+    "fix_rationale": "O erro indica número diferente de colunas entre os ramos do INTERSECT (o segundo tem 2 colunas). Removo SUM(valor) do segundo SELECT para ambos terem só 'municipio'."
+   }
+  }
+ }
+]

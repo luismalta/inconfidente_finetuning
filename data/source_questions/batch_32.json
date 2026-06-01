@@ -1,0 +1,859 @@
+[
+  {
+    "id": "B32-M01",
+    "input": "Liste os 10 itens de despesa com maior valor unitário médio. Mostre o item e a média.",
+    "persona": "auditor",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_item_despesa"
+    ],
+    "sql_features": [
+      "avg",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT it.item, AVG(it.valor_unitario) AS media FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id GROUP BY it.item ORDER BY media DESC, it.item ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "item",
+        "media"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_item_despesa.item",
+        "dim_item_despesa.valor_unitario",
+        "dim_item_despesa.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'itens com maior valor unitário médio': AVG(valor_unitario) por item, juntando dim_item_despesa a fato_despesa. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select dim_item_despesa.item, avg(dim_item_despesa.valor_unitario) as media from dim_item_despesa join fato_despesa on dim_item_despesa.fato_despesa_id = fato_despesa.id group by dim_item_despesa.item order by media desc, item asc limit 10",
+      "trap_notes": "dim_item_despesa liga-se a fato_despesa por fato_despesa_id = id.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por media DESC e it.item ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT it.item, AVG(it.valor_unitario) AS media FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id GROUP BY it.item ORDER BY media DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por media é ambíguo. Acrescento it.item ASC."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT it.item, AVG(it.valor_unitario) AS media FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id GROUP BY it.item ORDER BY media DESC, it.item ASC LIMIT",
+        "fix_rationale": "O LIMIT ficou sem número, causando erro de sintaxe. Completo com LIMIT 10."
+      }
+    }
+  },
+  {
+    "id": "B32-M02",
+    "input": "Mostre o total pago por mês, considerando a data de pagamento dos empenhos, em ordem cronológica.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_empenho_subempenho"
+    ],
+    "sql_features": [
+      "sum",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "join",
+      "serie_temporal"
+    ],
+    "gold_sql": "SELECT EXTRACT(MONTH FROM es.data_pagamento) AS mes, SUM(es.valor_pago) AS total FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.data_pagamento IS NOT NULL GROUP BY EXTRACT(MONTH FROM es.data_pagamento) ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "total"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_empenho_subempenho.data_pagamento",
+        "dim_empenho_subempenho.valor_pago",
+        "dim_empenho_subempenho.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'total pago por mês': SUM(valor_pago) por mês de data_pagamento, juntando à fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN e GROUP BY, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select extract(month from dim_empenho_subempenho.data_pagamento) as mes, sum(dim_empenho_subempenho.valor_pago) as total from dim_empenho_subempenho join fato_despesa on dim_empenho_subempenho.fato_despesa_id = fato_despesa.id where dim_empenho_subempenho.data_pagamento is not null group by extract(month from dim_empenho_subempenho.data_pagamento) order by mes asc",
+      "trap_notes": "Filtro data_pagamento IS NOT NULL para não criar grupo de mês nulo.",
+      "tiebreaker_rationale": "A chave 'mes' é única após o GROUP BY; ORDER BY mes ASC já é determinístico.",
+      "self_correction": {
+        "flawed_sql": "SELECT EXTRACT(MONTH FROM es.data_pagamento) AS mes, SUM(es.valor_pago) AS total FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id GROUP BY EXTRACT(MONTH FROM es.data_pagamento) ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro IS NOT NULL, empenhos sem pagamento viram um grupo de mês nulo. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT EXTRACT(MONTH FROM es.data_pagamento) AS mes, SUM(es.valor_pago) AS total FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.codigo WHERE es.data_pagamento IS NOT NULL GROUP BY EXTRACT(MONTH FROM es.data_pagamento) ORDER BY mes ASC",
+        "fix_rationale": "O JOIN usa d.codigo, que não existe em fato_despesa; a chave é d.id. Corrijo para = d.id."
+      }
+    }
+  },
+  {
+    "id": "B32-M03",
+    "input": "Quantos contratos foram assinados em cada mês? Mostre o mês e a quantidade, em ordem cronológica.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_contrato"
+    ],
+    "sql_features": [
+      "count",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "join",
+      "serie_temporal"
+    ],
+    "gold_sql": "SELECT EXTRACT(MONTH FROM ct.data_assinatura) AS mes, COUNT(*) AS qtd FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.id WHERE ct.data_assinatura IS NOT NULL GROUP BY EXTRACT(MONTH FROM ct.data_assinatura) ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_contrato.data_assinatura",
+        "dim_contrato.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'contratos assinados por mês': COUNT(*) por mês de data_assinatura, juntando dim_contrato a fato_licitacao. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN e GROUP BY, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select extract(month from dim_contrato.data_assinatura) as mes, count(*) as qtd from dim_contrato join fato_licitacao on dim_contrato.fato_licitacao_id = fato_licitacao.id where dim_contrato.data_assinatura is not null group by extract(month from dim_contrato.data_assinatura) order by mes asc",
+      "trap_notes": "Filtro data_assinatura IS NOT NULL para não criar grupo de mês nulo.",
+      "tiebreaker_rationale": "A chave 'mes' é única após o GROUP BY; ORDER BY mes ASC já é determinístico.",
+      "self_correction": {
+        "flawed_sql": "SELECT EXTRACT(MONTH FROM ct.data_assinatura) AS mes, COUNT(*) AS qtd FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.id GROUP BY EXTRACT(MONTH FROM ct.data_assinatura) ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro IS NOT NULL, contratos sem data de assinatura viram um grupo de mês nulo. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT EXTRACT(MONTH FROM ct.data_assinatura) AS mes, COUNT(*) AS qtd FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.licitacao_id = l.id WHERE ct.data_assinatura IS NOT NULL GROUP BY EXTRACT(MONTH FROM ct.data_assinatura) ORDER BY mes ASC",
+        "fix_rationale": "A coluna 'ct.licitacao_id' não existe; a chave é 'fato_licitacao_id'. Corrijo."
+      }
+    }
+  },
+  {
+    "id": "B32-M04",
+    "input": "Quantos produtos distintos aparecem nos itens de licitação?",
+    "persona": "auditor",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_item_licitacao"
+    ],
+    "sql_features": [
+      "count",
+      "distinct",
+      "inner_join"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT COUNT(DISTINCT il.produto) AS qtd FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_item_licitacao.produto",
+        "dim_item_licitacao.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'produtos distintos': COUNT(DISTINCT produto) de dim_item_licitacao juntando a fato_licitacao. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select count(distinct dim_item_licitacao.produto) as qtd from dim_item_licitacao join fato_licitacao on dim_item_licitacao.fato_licitacao_id = fato_licitacao.id",
+      "trap_notes": "dim_item_licitacao liga-se a fato_licitacao por fato_licitacao_id = id.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(il.produto) AS qtd FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id",
+        "fix_rationale": "COUNT(produto) conta ocorrências, não distintos. Acrescento DISTINCT."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(DISTINCT il.produtos) AS qtd FROM dim_item_licitacao il INNER JOIN fato_licitacao l ON il.fato_licitacao_id = l.id",
+        "fix_rationale": "O erro aponta coluna inexistente 'il.produtos'. A coluna correta é 'produto'."
+      }
+    }
+  },
+  {
+    "id": "B32-M05",
+    "input": "Quantas notas fiscais foram emitidas em cada mês? Mostre o mês e a quantidade, em ordem cronológica.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_nota_fiscal"
+    ],
+    "sql_features": [
+      "count",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "join",
+      "serie_temporal"
+    ],
+    "gold_sql": "SELECT EXTRACT(MONTH FROM nf.emissao) AS mes, COUNT(*) AS qtd FROM dim_nota_fiscal nf INNER JOIN fato_despesa d ON nf.fato_despesa_id = d.id WHERE nf.emissao IS NOT NULL GROUP BY EXTRACT(MONTH FROM nf.emissao) ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_nota_fiscal.emissao",
+        "dim_nota_fiscal.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'notas emitidas por mês': COUNT(*) por mês de emissao, juntando dim_nota_fiscal a fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN e GROUP BY, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select extract(month from dim_nota_fiscal.emissao) as mes, count(*) as qtd from dim_nota_fiscal join fato_despesa on dim_nota_fiscal.fato_despesa_id = fato_despesa.id where dim_nota_fiscal.emissao is not null group by extract(month from dim_nota_fiscal.emissao) order by mes asc",
+      "trap_notes": "Filtro emissao IS NOT NULL para não criar grupo de mês nulo.",
+      "tiebreaker_rationale": "A chave 'mes' é única após o GROUP BY; ORDER BY mes ASC já é determinístico.",
+      "self_correction": {
+        "flawed_sql": "SELECT EXTRACT(MONTH FROM nf.emissao) AS mes, COUNT(*) AS qtd FROM dim_nota_fiscal nf INNER JOIN fato_despesa d ON nf.fato_despesa_id = d.id GROUP BY EXTRACT(MONTH FROM nf.emissao) ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro IS NOT NULL, notas sem emissão viram um grupo de mês nulo. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT EXTRACT(MONTH FROM nf.emissao) AS mes, COUNT(*) AS qtd FROM dim_nota_fiscal nf INNER JOIN fato_despesa d ON nf.fato_despesa_id = d.identificador WHERE nf.emissao IS NOT NULL GROUP BY EXTRACT(MONTH FROM nf.emissao) ORDER BY mes ASC",
+        "fix_rationale": "A coluna 'd.identificador' não existe em fato_despesa; a chave é 'd.id'. Corrijo para = d.id."
+      }
+    }
+  },
+  {
+    "id": "B32-M06",
+    "input": "Quantos empenhos foram pagos por valor menor que o empenhado?",
+    "persona": "auditor",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_empenho_subempenho"
+    ],
+    "sql_features": [
+      "count",
+      "inner_join",
+      "where"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT COUNT(*) AS qtd FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.valor_pago < es.valor_empenhado",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_empenho_subempenho.valor_pago",
+        "dim_empenho_subempenho.valor_empenhado",
+        "dim_empenho_subempenho.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'empenhos pagos por valor menor que o empenhado': COUNT(*) comparando valor_pago < valor_empenhado, juntando à fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select count(*) as qtd from dim_empenho_subempenho join fato_despesa on dim_empenho_subempenho.fato_despesa_id = fato_despesa.id where dim_empenho_subempenho.valor_pago < dim_empenho_subempenho.valor_empenhado",
+      "trap_notes": "Comparação entre duas colunas da mesma tabela dim_empenho_subempenho.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(*) AS qtd FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.valor_pago <= es.valor_empenhado",
+        "fix_rationale": "'menor que' é estritamente <, não <=. Troco o operador."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(*) AS qtd FROM dim_empenho_subempenho es INNER JOIN fato_despesa d ON es.fato_despesa_id = d.id WHERE es.valor_pago < es.valor_empenho",
+        "fix_rationale": "O erro aponta coluna inexistente 'es.valor_empenho'. A coluna correta é 'valor_empenhado'."
+      }
+    }
+  },
+  {
+    "id": "B32-M07",
+    "input": "Para cada unidade gestora, quantas funções distintas tiveram despesa? Liste as 10 com mais funções, mostrando o nome e a quantidade.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_despesa",
+      "dim_unidade_gestora"
+    ],
+    "sql_features": [
+      "count",
+      "distinct",
+      "inner_join",
+      "group_by",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT ug.nome, COUNT(DISTINCT d.funcao) AS qtd FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.municipio = ug.municipio AND d.exercicio = ug.exercicio AND d.unidade_gestora_id = ug.id GROUP BY ug.nome ORDER BY qtd DESC, ug.nome ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "nome",
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_unidade_gestora.nome",
+        "fato_despesa.funcao",
+        "fato_despesa.unidade_gestora_id = dim_unidade_gestora.id"
+      ],
+      "schema_links_rationale": "'funções distintas por unidade gestora': COUNT(DISTINCT funcao) por nome da unidade, via JOIN com a chave composta. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select dim_unidade_gestora.nome, count(distinct fato_despesa.funcao) as qtd from fato_despesa join dim_unidade_gestora on fato_despesa.municipio = dim_unidade_gestora.municipio and fato_despesa.exercicio = dim_unidade_gestora.exercicio and fato_despesa.unidade_gestora_id = dim_unidade_gestora.id group by dim_unidade_gestora.nome order by qtd desc, nome asc limit 10",
+      "trap_notes": "O JOIN com dim_unidade_gestora exige a CHAVE COMPOSTA (municipio, exercicio, id). Mesmo sem filtrar município, as colunas entram na junção.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por qtd DESC e ug.nome ASC.",
+      "self_correction": {
+        "flawed_sql": "SELECT ug.nome, COUNT(DISTINCT d.funcao) AS qtd FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.unidade_gestora_id = ug.id GROUP BY ug.nome ORDER BY qtd DESC, ug.nome ASC LIMIT 10",
+        "fix_rationale": "O JOIN só por id mistura unidades de municípios diferentes. Acrescento municipio e exercicio à condição de junção."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT ug.nome, COUNT(DISTINCT d.funcao) AS qtd FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.municipio = ug.municipio AND d.exercicio = ug.exercicio AND d.unidade_gestora_id = ug.id GROUP BY ug.id ORDER BY qtd DESC, ug.nome ASC LIMIT 10",
+        "fix_rationale": "ug.nome no SELECT não está em GROUP BY nem em agregação. Agrupo por ug.nome, a coluna projetada."
+      }
+    }
+  },
+  {
+    "id": "B32-M08",
+    "input": "Qual o valor global médio dos contratos?",
+    "persona": "cidadao",
+    "phrasing_style": "interrogativo",
+    "difficulty": "medium",
+    "tables": [
+      "fato_licitacao",
+      "dim_contrato"
+    ],
+    "sql_features": [
+      "avg",
+      "inner_join"
+    ],
+    "tags": [
+      "join",
+      "agregacao"
+    ],
+    "gold_sql": "SELECT AVG(ct.valor_global) AS media FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.id",
+    "answer_spec": {
+      "required_columns": [
+        "media"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "dim_contrato.valor_global",
+        "dim_contrato.fato_licitacao_id = fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'valor global médio dos contratos': AVG(valor_global) de dim_contrato juntando a fato_licitacao. Sem filtro de município/ano.",
+      "classification_rationale": "Requer JOIN, sem subconsulta/janela. NON-NESTED.",
+      "intermediate_representation": "select avg(dim_contrato.valor_global) as media from dim_contrato join fato_licitacao on dim_contrato.fato_licitacao_id = fato_licitacao.id",
+      "trap_notes": "dim_contrato liga-se a fato_licitacao por fato_licitacao_id = id.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT SUM(ct.valor_global) AS media FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.id",
+        "fix_rationale": "A pergunta pede a média, não a soma. Troco SUM por AVG."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT AVG(ct.valor_global) AS media FROM dim_contrato ct INNER JOIN fato_licitacao l ON ct.fato_licitacao_id = l.id WHERE",
+        "fix_rationale": "Há um WHERE sem condição, causando erro de sintaxe. Removo o WHERE."
+      }
+    }
+  },
+  {
+    "id": "B32-H01",
+    "input": "Para cada função, mostre o item de despesa de maior valor usando ROW_NUMBER, exibindo a função, o item e o valor (10 maiores).",
+    "persona": "auditor",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_despesa",
+      "dim_item_despesa"
+    ],
+    "sql_features": [
+      "cte",
+      "row_number",
+      "window",
+      "inner_join",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "window",
+      "ranking",
+      "join"
+    ],
+    "gold_sql": "WITH r AS (SELECT d.funcao, it.item, it.total, ROW_NUMBER() OVER (PARTITION BY d.funcao ORDER BY it.total DESC, it.fato_despesa_id ASC, it.seq ASC) AS rn FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id) SELECT funcao, item, total FROM r WHERE rn = 1 ORDER BY total DESC, funcao ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "funcao",
+        "item",
+        "total"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_despesa.funcao",
+        "dim_item_despesa.item",
+        "dim_item_despesa.total",
+        "dim_item_despesa.fato_despesa_id = fato_despesa.id"
+      ],
+      "schema_links_rationale": "'item de maior valor por função': particiono por funcao e ordeno por total desc, pegando o primeiro com ROW_NUMBER; junto dim_item_despesa a fato_despesa. Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE, janela ROW_NUMBER e JOIN. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: top-1 por grupo via ROW_NUMBER, sobre tabelas em join. Para cada\n   funcao quero o item de maior total; isso vive na dim_item_despesa, mas a\n   funcao está em fato_despesa → preciso de JOIN.\n2. CTE `r`: JOIN dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id\n   = d.id. Projeto d.funcao, it.item, it.total, e calculo rn = ROW_NUMBER()\n   OVER (PARTITION BY d.funcao ORDER BY it.total DESC, it.fato_despesa_id ASC,\n   it.seq ASC). Os desempates (fato_despesa_id, seq) refletem a chave composta\n   real da dim_item_despesa.\n3. Query externa: WHERE rn = 1 (top-1 por funcao); LIMIT 10 sobre as funcoes\n   restantes.\n4. ORDER BY total DESC, funcao ASC para a fronteira do LIMIT 10 ser\n   determinística.\n5. Filtros: nenhum de municipio/exercicio.\n\nEsqueleto:\n  WITH r AS (\n    SELECT d.funcao, it.item, it.total,\n           ROW_NUMBER() OVER (PARTITION BY d.funcao\n                              ORDER BY it.total DESC,\n                                       it.fato_despesa_id ASC, it.seq ASC) AS rn\n    FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id\n  )\n  SELECT funcao, item, total FROM r WHERE rn = 1\n  ORDER BY total DESC, funcao ASC LIMIT 10",
+      "trap_notes": "Como dim_item_despesa tem chave composta (fato_despesa_id, seq), uso ambas no desempate do OVER além de total.",
+      "tiebreaker_rationale": "No OVER ordeno por total DESC e (fato_despesa_id, seq) ASC para ROW_NUMBER determinístico; no ORDER BY final, total DESC, funcao ASC com LIMIT 10.",
+      "self_correction": {
+        "flawed_sql": "WITH r AS (SELECT d.funcao, it.item, it.total, ROW_NUMBER() OVER (PARTITION BY d.funcao ORDER BY it.total DESC) AS rn FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id) SELECT funcao, item, total FROM r WHERE rn = 1 ORDER BY total DESC, funcao ASC LIMIT 10",
+        "fix_rationale": "O OVER ordena só por total; em empates o ROW_NUMBER fica ambíguo. Acrescento fato_despesa_id ASC, seq ASC no desempate."
+      },
+      "error_correction": {
+        "broken_sql": "WITH r AS (SELECT d.funcao, it.item, it.total, ROW_NUMBER() OVER (PARTITION BY d.funcao ORDER BY it.total DESC, it.fato_despesa_id ASC, it.seq ASC) AS rn FROM dim_item_despesa it INNER JOIN fato_despesa d ON it.fato_despesa_id = d.id) SELECT funcao, item, total FROM r WHERE rn = 1 ORDER BY total DESC, funcao ASC LIMIT",
+        "fix_rationale": "O LIMIT ficou sem número, causando erro de sintaxe. Completo com LIMIT 10."
+      }
+    }
+  },
+  {
+    "id": "B32-H02",
+    "input": "Ranqueie as modalidades de licitação pela quantidade de processos, mostrando a modalidade, a quantidade e a posição.",
+    "persona": "jornalista",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_licitacao"
+    ],
+    "sql_features": [
+      "cte",
+      "rank",
+      "window",
+      "count",
+      "group_by",
+      "order_by"
+    ],
+    "tags": [
+      "window",
+      "ranking"
+    ],
+    "gold_sql": "WITH t AS (SELECT modalidade, COUNT(*) AS qtd FROM fato_licitacao GROUP BY modalidade) SELECT modalidade, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao FROM t ORDER BY qtd DESC, modalidade ASC",
+    "answer_spec": {
+      "required_columns": [
+        "modalidade",
+        "qtd",
+        "posicao"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_licitacao.modalidade"
+      ],
+      "schema_links_rationale": "'ranquear modalidades por quantidade': COUNT(*) por modalidade numa CTE e RANK() sobre a contagem. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela RANK. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: rank sobre contagem por grupo. Quantidade por modalidade =\n   COUNT(*) em CTE; ranking = RANK() (a pergunta pede \"posição\", e RANK trata\n   empates dando o mesmo número).\n2. CTE `t`: SELECT modalidade, COUNT(*) AS qtd FROM fato_licitacao GROUP BY\n   modalidade.\n3. Query externa: SELECT modalidade, qtd, RANK() OVER (ORDER BY qtd DESC) AS\n   posicao FROM t.\n4. ORDER BY qtd DESC, modalidade ASC (modalidade ASC desempata na listagem).\n5. Filtros: nenhum.\n\nEsqueleto:\n  WITH t AS (SELECT modalidade, COUNT(*) AS qtd FROM fato_licitacao GROUP BY modalidade)\n  SELECT modalidade, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao\n  FROM t ORDER BY qtd DESC, modalidade ASC",
+      "trap_notes": "RANK dá o mesmo número a empates (determinístico por valor); no ORDER BY final uso modalidade ASC para estabilizar a listagem.",
+      "tiebreaker_rationale": "No ORDER BY final ordeno por qtd DESC e modalidade ASC; o RANK em si é estável por valor.",
+      "self_correction": {
+        "flawed_sql": "WITH t AS (SELECT modalidade, COUNT(*) AS qtd FROM fato_licitacao GROUP BY modalidade) SELECT modalidade, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao FROM t ORDER BY qtd DESC",
+        "fix_rationale": "O ORDER BY final só por qtd deixa empates ambíguos na listagem. Acrescento modalidade ASC."
+      },
+      "error_correction": {
+        "broken_sql": "WITH t AS (SELECT modalidade, COUNT(*) AS qtd FROM fato_licitacao GROUP BY modalidade) SELECT modalidade, qtd, RANK() OVER (ORDER BY qtd DESC) AS posicao FROM t ORDER BY quantidade DESC, modalidade ASC",
+        "fix_rationale": "O erro aponta coluna inexistente 'quantidade' no ORDER BY. O alias definido é 'qtd'."
+      }
+    }
+  },
+  {
+    "id": "B32-H03",
+    "input": "Liste as 10 licitações cujo valor é maior que a média geral das licitações, mostrando o objeto e o valor.",
+    "persona": "auditor",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_licitacao"
+    ],
+    "sql_features": [
+      "subquery",
+      "where",
+      "order_by",
+      "limit"
+    ],
+    "tags": [
+      "subquery",
+      "ranking"
+    ],
+    "gold_sql": "SELECT objeto, valor FROM fato_licitacao WHERE valor > (SELECT AVG(valor) FROM fato_licitacao) ORDER BY valor DESC, id ASC LIMIT 10",
+    "answer_spec": {
+      "required_columns": [
+        "objeto",
+        "valor"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_licitacao.objeto",
+        "fato_licitacao.valor",
+        "fato_licitacao.id"
+      ],
+      "schema_links_rationale": "'licitações acima da média geral': filtro valor > (subconsulta AVG(valor)). Top 10. Sem filtro de município/ano.",
+      "classification_rationale": "Usa subconsulta escalar no WHERE. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: top-N global filtrado por média (mesmo de B28-H02, em licitacoes).\n   WHERE valor > (SELECT AVG(valor) FROM fato_licitacao), LIMIT 10.\n2. Subquery scalar sem filtro = \"média geral\".\n3. Query externa: SELECT objeto, valor FROM fato_licitacao WHERE valor > (avg).\n4. ORDER BY valor DESC, id ASC + LIMIT 10 (id ASC = desempate na fronteira).\n5. Filtros: nenhum.\n\nEsqueleto:\n  SELECT objeto, valor FROM fato_licitacao\n  WHERE valor > (SELECT AVG(valor) FROM fato_licitacao)\n  ORDER BY valor DESC, id ASC LIMIT 10",
+      "trap_notes": "A média é sobre toda a tabela (sem filtro), coerente com 'média geral'.",
+      "tiebreaker_rationale": "Há LIMIT 10; ordeno por valor DESC e id ASC para a fronteira ser determinística.",
+      "self_correction": {
+        "flawed_sql": "SELECT objeto, valor FROM fato_licitacao WHERE valor > (SELECT AVG(valor) FROM fato_licitacao) ORDER BY valor DESC LIMIT 10",
+        "fix_rationale": "Com LIMIT, ORDER BY só por valor é ambíguo. Acrescento id ASC."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT objeto, valor FROM fato_licitacao WHERE valor > (SELECT AVG(valor) FROM fato_licitacao ORDER BY valor DESC, id ASC LIMIT 10",
+        "fix_rationale": "Falta fechar o parêntese da subconsulta antes do ORDER BY/LIMIT. Fecho o parêntese após a subconsulta."
+      }
+    }
+  },
+  {
+    "id": "B32-H04",
+    "input": "Divida as receitas em quartis por valor e mostre, para cada quartil, a quantidade e o valor somado.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_receita"
+    ],
+    "sql_features": [
+      "cte",
+      "ntile",
+      "window",
+      "count",
+      "sum",
+      "group_by",
+      "order_by"
+    ],
+    "tags": [
+      "window",
+      "quartil"
+    ],
+    "gold_sql": "WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS quartil FROM fato_receita) SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total FROM q GROUP BY quartil ORDER BY quartil ASC",
+    "answer_spec": {
+      "required_columns": [
+        "quartil",
+        "qtd",
+        "total"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_receita.valor",
+        "fato_receita.id"
+      ],
+      "schema_links_rationale": "'quartis por valor das receitas': NTILE(4) sobre fato_receita ordenado por valor, depois conto e somo por quartil. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela NTILE. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: bucketização por quartil + agregação por bucket. Quartis = NTILE(4)\n   ordenado por valor.\n2. CTE `q`: SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS quartil\n   FROM fato_receita. O id ASC desempata receitas com mesmo valor — sem ele,\n   empates podem cair em quartis diferentes entre execuções, mudando o COUNT\n   e o SUM por bucket.\n3. Query externa: GROUP BY quartil, COUNT(*) AS qtd, SUM(valor) AS total.\n4. ORDER BY quartil ASC (1º ao 4º).\n5. Filtros: nenhum.\n\nEsqueleto:\n  WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS quartil\n             FROM fato_receita)\n  SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total\n  FROM q GROUP BY quartil ORDER BY quartil ASC",
+      "trap_notes": "NTILE precisa de ordenação estável (valor ASC, id ASC).",
+      "tiebreaker_rationale": "No OVER do NTILE ordeno por valor ASC e id ASC para atribuição determinística de quartil.",
+      "self_correction": {
+        "flawed_sql": "WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC) AS quartil FROM fato_receita) SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total FROM q GROUP BY quartil ORDER BY quartil ASC",
+        "fix_rationale": "NTILE com ORDER BY só por valor é não-determinístico em empates. Acrescento id ASC no OVER."
+      },
+      "error_correction": {
+        "broken_sql": "WITH q AS (SELECT valor, NTILE(4) OVER (ORDER BY valor ASC, id ASC) AS quartil FROM fato_receita) SELECT quartil, COUNT(*) AS qtd, SUM(valor) AS total FROM q GROUP BY quartil ORDER BY quartis ASC",
+        "fix_rationale": "O erro aponta coluna inexistente 'quartis' no ORDER BY. O alias é 'quartil'."
+      }
+    }
+  },
+  {
+    "id": "B32-H05",
+    "input": "Mostre o total de receita por mês e o total acumulado ao longo do ano, em ordem cronológica.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_receita"
+    ],
+    "sql_features": [
+      "cte",
+      "window",
+      "sum",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "window",
+      "serie_temporal",
+      "acumulado"
+    ],
+    "gold_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(valor) AS total FROM fato_receita WHERE data IS NOT NULL GROUP BY EXTRACT(MONTH FROM data)) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "total",
+        "acumulado"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_receita.data",
+        "fato_receita.valor"
+      ],
+      "schema_links_rationale": "'total por mês e acumulado': agrego por mês numa CTE e uso SUM() OVER (ORDER BY mes ...) como soma corrente. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela SUM() OVER com moldura. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: agregação mensal + total acumulado. Total por mês = SUM em CTE;\n   acumulado = SUM() OVER (ORDER BY mes ROWS UNBOUNDED PRECEDING ... CURRENT ROW).\n2. CTE `m`: SELECT EXTRACT(MONTH FROM data) AS mes, SUM(valor) AS total FROM\n   fato_receita WHERE data IS NOT NULL GROUP BY EXTRACT(MONTH FROM data). O\n   filtro IS NOT NULL evita um grupo com mes=NULL que distorce a série.\n3. Query externa: SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS\n   BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m.\n4. ORDER BY mes ASC. Após o GROUP BY, 'mes' é único — janela e saída\n   determinísticas.\n5. Filtros: só IS NOT NULL na data.\n\nEsqueleto:\n  WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(valor) AS total\n             FROM fato_receita WHERE data IS NOT NULL\n             GROUP BY EXTRACT(MONTH FROM data))\n  SELECT mes, total,\n         SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado\n  FROM m ORDER BY mes ASC",
+      "trap_notes": "A moldura ROWS UNBOUNDED PRECEDING..CURRENT ROW define o acumulado. A chave 'mes' é única após o GROUP BY.",
+      "tiebreaker_rationale": "Após o GROUP BY por mês, 'mes' é única; ORDER BY mes ASC é determinístico para a janela e a saída.",
+      "self_correction": {
+        "flawed_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(valor) AS total FROM fato_receita GROUP BY EXTRACT(MONTH FROM data)) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro data IS NOT NULL, um mês nulo distorce a série acumulada. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data) AS mes, SUM(valor) AS total FROM fato_receita WHERE data IS NOT NULL GROUP BY EXTRACT(MONTH FROM data)) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM m ORDER BY meses ASC",
+        "fix_rationale": "O erro aponta coluna inexistente 'meses' no ORDER BY. O alias é 'mes'."
+      }
+    }
+  },
+  {
+    "id": "B32-H06",
+    "input": "Quais funções aparecem nas despesas executadas mas não constam no orçamento de despesas?",
+    "persona": "auditor",
+    "phrasing_style": "interrogativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_despesa",
+      "fato_orcamento_despesa"
+    ],
+    "sql_features": [
+      "except",
+      "order_by"
+    ],
+    "tags": [
+      "set_op"
+    ],
+    "gold_sql": "SELECT funcao FROM fato_despesa EXCEPT SELECT funcao FROM fato_orcamento_despesa ORDER BY funcao ASC",
+    "answer_spec": {
+      "required_columns": [
+        "funcao"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_despesa.funcao",
+        "fato_orcamento_despesa.funcao"
+      ],
+      "schema_links_rationale": "'funções nas despesas mas não no orçamento': diferença de conjuntos com EXCEPT entre as funções de fato_despesa e fato_orcamento_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Usa operação de conjunto EXCEPT. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: diferença de conjuntos. \"Funcoes nas despesas mas não no orcamento\"\n   = EXCEPT entre duas projeções de uma única coluna.\n2. Primeira projeção: SELECT funcao FROM fato_despesa.\n3. EXCEPT.\n4. Segunda projeção: SELECT funcao FROM fato_orcamento_despesa.\n5. EXCEPT já elimina duplicatas; ORDER BY funcao ASC dá saída determinística\n   (coluna única, sem LIMIT).\n6. Filtros: nenhum.\n\nEsqueleto:\n  SELECT funcao FROM fato_despesa\n  EXCEPT\n  SELECT funcao FROM fato_orcamento_despesa\n  ORDER BY funcao ASC",
+      "trap_notes": "EXCEPT já remove duplicatas; a ordenação final é por funcao ASC.",
+      "tiebreaker_rationale": "Resultado de coluna única (funcao); ORDER BY funcao ASC é determinístico.",
+      "self_correction": {
+        "flawed_sql": "SELECT funcao FROM fato_despesa INTERSECT SELECT funcao FROM fato_orcamento_despesa ORDER BY funcao ASC",
+        "fix_rationale": "INTERSECT traria as funções em ambas; a pergunta quer as que estão nas despesas MAS NÃO no orçamento. Uso EXCEPT."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT funcao FROM fato_despesa EXCEPT SELECT funcao FROM fato_orcamento_despesas ORDER BY funcao ASC",
+        "fix_rationale": "O erro aponta relação inexistente 'fato_orcamento_despesas'. A tabela correta é 'fato_orcamento_despesa'."
+      }
+    }
+  },
+  {
+    "id": "B32-H07",
+    "input": "Qual o valor mediano das despesas?",
+    "persona": "cidadao",
+    "phrasing_style": "interrogativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_despesa"
+    ],
+    "sql_features": [
+      "window",
+      "percentile"
+    ],
+    "tags": [
+      "estatistica"
+    ],
+    "gold_sql": "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY valor) AS mediana FROM fato_despesa",
+    "answer_spec": {
+      "required_columns": [
+        "mediana"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_despesa.valor"
+      ],
+      "schema_links_rationale": "'valor mediano': PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY valor) sobre fato_despesa. Sem filtro de município/ano.",
+      "classification_rationale": "Usa agregação ordenada (percentil), recurso avançado. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: mediana. NÃO é AVG. Em Postgres uso PERCENTILE_CONT(0.5) WITHIN\n   GROUP (ORDER BY <coluna>), que faz interpolação linear entre os dois\n   valores centrais.\n2. Query direta, sem CTE: SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY\n   valor) AS mediana FROM fato_despesa.\n3. Sem GROUP BY (mediana global), sem ORDER BY/LIMIT (uma única linha).\n4. Filtros: nenhum.\n\nEsqueleto:\n  SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY valor) AS mediana\n  FROM fato_despesa",
+      "trap_notes": "A mediana não é AVG; uso PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY valor).",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT AVG(valor) AS mediana FROM fato_despesa",
+        "fix_rationale": "AVG é a média, não a mediana. Uso PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY valor)."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY valores) AS mediana FROM fato_despesa",
+        "fix_rationale": "O erro aponta coluna inexistente 'valores'. A coluna correta é 'valor'."
+      }
+    }
+  },
+  {
+    "id": "B32-H08",
+    "input": "Quantos credores têm, no total, mais de 1 milhão empenhado?",
+    "persona": "jornalista",
+    "phrasing_style": "interrogativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_despesa"
+    ],
+    "sql_features": [
+      "subquery",
+      "group_by",
+      "having",
+      "count"
+    ],
+    "tags": [
+      "subquery",
+      "having"
+    ],
+    "gold_sql": "SELECT COUNT(*) AS qtd FROM (SELECT credor, SUM(valor) AS total FROM fato_despesa GROUP BY credor HAVING SUM(valor) > 1000000) sub",
+    "answer_spec": {
+      "required_columns": [
+        "qtd"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.0,
+      "row_order": "irrelevant"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_despesa.credor",
+        "fato_despesa.valor"
+      ],
+      "schema_links_rationale": "'quantos credores com mais de 1 milhão': subconsulta que agrupa por credor com HAVING SUM(valor) > 1000000, e conto as linhas resultantes. Sem filtro de município/ano.",
+      "classification_rationale": "Usa subconsulta no FROM. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: contar grupos que passam de um limiar de agregação. Não dá pra\n   filtrar com WHERE — preciso de HAVING. E para contar grupos eu agrupo\n   numa subquery e conto as linhas dela.\n2. Subquery `sub`: SELECT credor, SUM(valor) AS total FROM fato_despesa GROUP\n   BY credor HAVING SUM(valor) > 1000000. Cada linha = um credor que passou\n   do limiar.\n3. Query externa: SELECT COUNT(*) AS qtd FROM (sub) — conto quantos credores\n   sobraram.\n4. Sem ORDER BY/LIMIT (resultado escalar).\n5. Filtros: nenhum (só o HAVING dentro da subquery).\n\nEsqueleto:\n  SELECT COUNT(*) AS qtd FROM (\n    SELECT credor, SUM(valor) AS total\n    FROM fato_despesa GROUP BY credor\n    HAVING SUM(valor) > 1000000\n  ) sub",
+      "trap_notes": "Preciso contar grupos (credores), então envolvo o GROUP BY/HAVING numa subconsulta e conto as linhas.",
+      "tiebreaker_rationale": null,
+      "self_correction": {
+        "flawed_sql": "SELECT COUNT(DISTINCT credor) AS qtd FROM fato_despesa WHERE valor > 1000000",
+        "fix_rationale": "Isso conta credores com alguma despesa individual acima de 1 milhão, não credores cujo TOTAL passa de 1 milhão. Uso subconsulta com GROUP BY/HAVING sobre a soma."
+      },
+      "error_correction": {
+        "broken_sql": "SELECT COUNT(*) AS qtd FROM (SELECT credor, SUM(valor) AS total FROM fato_despesa GROUP BY credor HAVING SUM(valor) > 1000000)",
+        "fix_rationale": "A subconsulta no FROM precisa de um alias. Acrescento um alias (ex.: 'sub') após o parêntese."
+      }
+    }
+  },
+  {
+    "id": "B32-H09",
+    "input": "Mostre o total empenhado por mês e a variação em relação ao mês anterior, considerando a data de pagamento, em ordem cronológica.",
+    "persona": "gestor",
+    "phrasing_style": "imperativo",
+    "difficulty": "hard",
+    "tables": [
+      "fato_despesa"
+    ],
+    "sql_features": [
+      "cte",
+      "lag",
+      "window",
+      "sum",
+      "group_by",
+      "order_by",
+      "extract"
+    ],
+    "tags": [
+      "window",
+      "serie_temporal"
+    ],
+    "gold_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data_de_pagamento) AS mes, SUM(valor) AS total FROM fato_despesa WHERE data_de_pagamento IS NOT NULL GROUP BY EXTRACT(MONTH FROM data_de_pagamento)) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM m ORDER BY mes ASC",
+    "answer_spec": {
+      "required_columns": [
+        "mes",
+        "total",
+        "variacao"
+      ],
+      "optional_columns": [],
+      "numeric_tolerance": 0.01,
+      "row_order": "ordered"
+    },
+    "reasoning": {
+      "schema_links": [
+        "fato_despesa.data_de_pagamento",
+        "fato_despesa.valor"
+      ],
+      "schema_links_rationale": "'total por mês e variação vs mês anterior': agrego por mês de data_de_pagamento e uso LAG sobre os totais mensais. Sem filtro de município/ano.",
+      "classification_rationale": "Usa CTE e janela LAG. NESTED (hard).",
+      "intermediate_representation": "Plano de decomposição:\n1. Padrão: agregação mensal + variação vs mês anterior (LAG). Total por mês\n   em CTE; variação = total - LAG(total) na query externa.\n2. CTE `m`: SELECT EXTRACT(MONTH FROM data_de_pagamento) AS mes, SUM(valor)\n   AS total FROM fato_despesa WHERE data_de_pagamento IS NOT NULL GROUP BY\n   EXTRACT(MONTH FROM data_de_pagamento).\n3. Query externa: SELECT mes, total, total - LAG(total) OVER (ORDER BY mes)\n   AS variacao FROM m. O LAG opera sobre o mês já agregado (chave única).\n4. ORDER BY mes ASC. Pós-GROUP BY, 'mes' é único — janela e saída\n   determinísticas.\n5. Filtros: só IS NOT NULL na data.\n\nEsqueleto:\n  WITH m AS (SELECT EXTRACT(MONTH FROM data_de_pagamento) AS mes,\n                    SUM(valor) AS total\n             FROM fato_despesa WHERE data_de_pagamento IS NOT NULL\n             GROUP BY EXTRACT(MONTH FROM data_de_pagamento))\n  SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao\n  FROM m ORDER BY mes ASC",
+      "trap_notes": "Filtro data_de_pagamento IS NOT NULL. O LAG opera sobre a chave mês já única (após GROUP BY).",
+      "tiebreaker_rationale": "Após o GROUP BY por mês, 'mes' é única; ORDER BY mes ASC é determinístico para o LAG e a saída.",
+      "self_correction": {
+        "flawed_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data_de_pagamento) AS mes, SUM(valor) AS total FROM fato_despesa GROUP BY EXTRACT(MONTH FROM data_de_pagamento)) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM m ORDER BY mes ASC",
+        "fix_rationale": "Sem o filtro data_de_pagamento IS NOT NULL, um mês nulo distorce a série. Acrescento o filtro."
+      },
+      "error_correction": {
+        "broken_sql": "WITH m AS (SELECT EXTRACT(MONTH FROM data_de_pagamento) AS mes, SUM(valor) AS total FROM fato_despesa WHERE data_de_pagamento IS NOT NULL GROUP BY EXTRACT(MONTH FROM data_de_pagamento)) SELECT mes, total, total - LAGG(total) OVER (ORDER BY mes) AS variacao FROM m ORDER BY mes ASC",
+        "fix_rationale": "Não existe a função 'LAGG'; a função de janela correta é 'LAG'. Corrijo o nome."
+      }
+    }
+  }
+]

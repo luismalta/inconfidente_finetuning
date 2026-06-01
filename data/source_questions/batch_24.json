@@ -1,0 +1,62 @@
+[
+ {
+  "id": "B24-H03",
+  "input": "Para cada município, qual a função (código) com maior gasto em 2025? Mostre o município, o código e o total. Considere apenas a função 10 ou superior.",
+  "persona": "auditor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "substring",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "WITH f AS (SELECT municipio, SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 AND SUBSTRING(funcao FROM 1 FOR 2) >= '10' GROUP BY municipio, codigo), r AS (SELECT municipio, codigo, total, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY total DESC, codigo ASC) AS rn FROM f) SELECT municipio, codigo, total FROM r WHERE rn = 1 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "codigo",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.funcao",
+    "fato_despesa.valor",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Por município, a função (código >= '10') de maior gasto: somo por (municipio, código) com filtro de código e aplico ROW_NUMBER particionado.",
+   "classification_rationale": "Usa CTEs e ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with f as (select municipio, substring(funcao from 1 for 2) as codigo, sum(valor) as total from fato_despesa where exercicio = 2025 and substring(funcao from 1 for 2) >= '10' group by municipio, codigo), r as (select municipio, codigo, total, row_number() over (partition by municipio order by total desc, codigo asc) as rn from f) select municipio, codigo, total from r where rn = 1 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: código via SUBSTRING; o filtro de código compara como texto ('10' em diante). ROW_NUMBER particionado seleciona a maior função por município.",
+   "tiebreaker_rationale": "No OVER: total DESC + codigo ASC; saída: total DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH f AS (SELECT municipio, SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 AND SUBSTRING(funcao FROM 1 FOR 2) >= '10' GROUP BY municipio, codigo), r AS (SELECT municipio, codigo, total, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY total DESC) AS rn FROM f) SELECT municipio, codigo, total FROM r WHERE rn = 1 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "ROW_NUMBER com só total DESC é não-determinístico em empates. Adiciono codigo ASC no OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH f AS (SELECT municipio, SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 AND codigo >= '10' GROUP BY municipio, codigo), r AS (SELECT municipio, codigo, total, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY total DESC, codigo ASC) AS rn FROM f) SELECT municipio, codigo, total FROM r WHERE rn = 1 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O alias 'codigo' não é visível no WHERE da mesma subconsulta (a CTE 'f'). Repito a expressão SUBSTRING(funcao FROM 1 FOR 2) >= '10' no WHERE."
+   }
+  }
+ }
+]

@@ -1,0 +1,611 @@
+[
+ {
+  "id": "B03-E01",
+  "input": "Qual o valor total empenhado por tipo de empenho em Itumirim em 2025?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT tipo, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'Itumirim' AND exercicio = 2025 GROUP BY tipo ORDER BY total DESC, tipo ASC",
+  "answer_spec": {
+   "required_columns": [
+    "tipo",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.tipo",
+    "fato_despesa.valor",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'Itumirim'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Total empenhado por tipo de empenho' pede SUM(valor) agrupado por fato_despesa.tipo; filtros municipio='Itumirim' e exercicio=2025.",
+   "classification_rationale": "Uma tabela, GROUP BY simples, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "tipo é categórico (EO/EE/EG/OP); agrupo pelo valor cru, sem normalização.",
+   "tiebreaker_rationale": "ORDER BY total DESC + tipo ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "SELECT tipo, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'Itumirim' AND exercicio = 2025 GROUP BY total ORDER BY total DESC, tipo ASC",
+    "fix_rationale": "O GROUP BY deve ser pela coluna categórica 'tipo', não pelo agregado 'total'. Corrijo para GROUP BY tipo."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT tipo, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'Itumirim' AND exercicio = 2025 GROUP BY tipo ORDER BY totais DESC, tipo ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'totais' no ORDER BY. O alias correto é 'total'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B03-E03",
+  "input": "Mostre a receita arrecadada por tipo de minuta em Nazareno em 2025.",
+  "persona": "cidadao",
+  "phrasing_style": "imperativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT tipo_de_minuta, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Nazareno' AND exercicio = 2025 GROUP BY tipo_de_minuta ORDER BY total DESC, tipo_de_minuta ASC",
+  "answer_spec": {
+   "required_columns": [
+    "tipo_de_minuta",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.tipo_de_minuta",
+    "fato_receita.valor",
+    "fato_receita.municipio",
+    "fato_receita.exercicio",
+    "'Nazareno'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Receita por tipo de minuta' pede SUM(valor) agrupado por fato_receita.tipo_de_minuta; filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, GROUP BY, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "tipo_de_minuta tem 2 valores ('Arrecadação','DE'); agrupo pelo valor cru.",
+   "tiebreaker_rationale": "ORDER BY total DESC + tipo_de_minuta ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "SELECT tipo_de_minuta, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Nazareno' AND exercicio = 2025 ORDER BY total DESC, tipo_de_minuta ASC",
+    "fix_rationale": "Falta GROUP BY tipo_de_minuta para a soma por grupo. Adiciono o GROUP BY."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT tipo_de_minuta, SUM(valor) AS total FROM fato_receitas WHERE municipio = 'Nazareno' AND exercicio = 2025 GROUP BY tipo_de_minuta ORDER BY total DESC, tipo_de_minuta ASC",
+    "fix_rationale": "O erro indica relação inexistente 'fato_receitas'. A tabela correta é 'fato_receita' (singular). Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B03-E04",
+  "input": "Liste as 10 fichas orçamentárias com maior saldo atual em Ijaci em 2025, com a ficha e o saldo.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_orcamento_despesa"
+  ],
+  "sql_features": [
+   "order_by",
+   "limit",
+   "where"
+  ],
+  "tags": [
+   "ranking",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT ficha, saldo_atual FROM fato_orcamento_despesa WHERE municipio = 'Ijaci' AND exercicio = 2025 ORDER BY saldo_atual DESC, ficha ASC LIMIT 10",
+  "answer_spec": {
+   "required_columns": [
+    "ficha",
+    "saldo_atual"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_orcamento_despesa.ficha",
+    "fato_orcamento_despesa.saldo_atual",
+    "fato_orcamento_despesa.municipio",
+    "fato_orcamento_despesa.exercicio",
+    "'Ijaci'",
+    "2025"
+   ],
+   "schema_links_rationale": "Pede ficha e saldo_atual ordenados por saldo desc, top 10; filtros municipio='Ijaci' e exercicio=2025.",
+   "classification_rationale": "Uma tabela, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "Sem agregação; lista linhas individuais de fichas.",
+   "tiebreaker_rationale": "ORDER BY saldo_atual DESC + ficha ASC garante top-10 determinístico em empates de saldo.",
+   "self_correction": {
+    "flawed_sql": "SELECT ficha, saldo_atual FROM fato_orcamento_despesa WHERE municipio = 'Ijaci' AND exercicio = 2025 ORDER BY saldo_atual DESC LIMIT 10",
+    "fix_rationale": "ORDER BY com chave única + LIMIT precisa de tiebreaker. Adiciono ficha ASC."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT ficha, saldo_atual FROM fato_orcamento_despesa WHERE municipio = 'Ijaci' AND exercicio = 2025 ORDER BY saldo_atual DESC, ficha ASC LIMIT -10",
+    "fix_rationale": "O erro indica LIMIT inválido com valor negativo. O limite deve ser um inteiro não-negativo. Corrijo para LIMIT 10."
+   }
+  }
+ },
+ {
+  "id": "B03-M01",
+  "input": "Qual o total empenhado por unidade gestora em Antônio Carlos em 2025? Mostre o nome e o total.",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa",
+   "dim_unidade_gestora"
+  ],
+  "sql_features": [
+   "sum",
+   "inner_join",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "join",
+   "agregacao"
+  ],
+  "gold_sql": "SELECT ug.nome, SUM(d.valor) AS total FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.municipio = ug.municipio AND d.exercicio = ug.exercicio AND d.unidade_gestora_id = ug.id WHERE d.municipio = 'Antônio Carlos' AND d.exercicio = 2025 GROUP BY ug.nome ORDER BY total DESC, ug.nome ASC",
+  "answer_spec": {
+   "required_columns": [
+    "nome",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "dim_unidade_gestora.nome",
+    "fato_despesa.valor",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "fato_despesa.unidade_gestora_id = dim_unidade_gestora.id",
+    "'Antônio Carlos'",
+    "2025"
+   ],
+   "schema_links_rationale": "Total por unidade gestora: SUM(fato_despesa.valor) agrupado por dim_unidade_gestora.nome; preciso juntar as duas tabelas para obter o nome.",
+   "classification_rationale": "Requer JOIN, sem subconsulta/CTE/janela. NON-NESTED (medium).",
+   "intermediate_representation": "select dim_unidade_gestora.nome, sum(fato_despesa.valor) as total from fato_despesa join dim_unidade_gestora on fato_despesa.municipio = dim_unidade_gestora.municipio and fato_despesa.exercicio = dim_unidade_gestora.exercicio and fato_despesa.unidade_gestora_id = dim_unidade_gestora.id where fato_despesa.municipio = 'Antônio Carlos' and fato_despesa.exercicio = 2025 group by dim_unidade_gestora.nome order by total desc, nome asc",
+   "trap_notes": "JOIN com dim_unidade_gestora exige a CHAVE COMPOSTA (municipio, exercicio, id) para não cruzar unidades de outros municípios.",
+   "tiebreaker_rationale": "ORDER BY total DESC + ug.nome ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "SELECT ug.nome, SUM(d.valor) AS total FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.unidade_gestora_id = ug.id AND d.municipio = ug.municipio WHERE d.municipio = 'Antônio Carlos' AND d.exercicio = 2025 GROUP BY ug.nome ORDER BY total DESC, ug.nome ASC",
+    "fix_rationale": "Falta a coluna exercicio na condição do JOIN; a chave composta é (municipio, exercicio, id). Acrescento d.exercicio = ug.exercicio."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT ug.nome, SUM(d.valor) AS total FROM fato_despesa d INNER JOIN dim_unidade_gestora ug ON d.municipio = ug.municipio AND d.exercicio = ug.exercicio AND d.unidade_gestora_id = ug.id WHERE d.municipio = 'Antônio Carlos' AND d.exercicio = 2025 GROUP BY ug.name ORDER BY total DESC, ug.nome ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'ug.name'. A coluna em dim_unidade_gestora é 'nome'. Corrijo para ug.nome."
+   }
+  }
+ },
+ {
+  "id": "B03-M02",
+  "input": "Quais municípios investiram mais de 500 mil em cultura (função 13) em 2025?",
+  "persona": "jornalista",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "substring",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE SUBSTRING(funcao FROM 1 FOR 2) = '13' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 500000 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em cultura por município com filtro de mais de 500 mil: SUM(valor) por municipio, filtrando função 13, com HAVING.",
+   "classification_rationale": "Uma tabela com GROUP BY + HAVING, sem JOIN nem subconsulta/CTE/janela. NON-NESTED (medium).",
+   "intermediate_representation": "select municipio, sum(valor) as total from fato_despesa where substring(funcao from 1 for 2) = '13' and exercicio = 2025 group by municipio having sum(valor) > 500000 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: para isolar a função 13 sem depender do texto/acentuação, extraio o prefixo de 2 dígitos com SUBSTRING(funcao FROM 1 FOR 2) = '13'. Isso une eventuais variantes de '13 - CULTURA'.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao = '13 - CULTURA' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 500000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Igualdade exata no texto da função é frágil a variantes de acentuação/grafia. Troco por SUBSTRING(funcao FROM 1 FOR 2) = '13' para capturar a função pelo código."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE SUBSTRING(funcao FROM 1 FOR 2) = '13' AND exercicio = 2025 GROUP BY municipio HAVING total > 500000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O erro indica que o alias 'total' não pode ser usado no HAVING (aliases do SELECT não são visíveis lá). Uso a expressão agregada HAVING SUM(valor) > 500000."
+   }
+  }
+ },
+ {
+  "id": "B03-M03",
+  "input": "Liste as 5 especificações de item de despesa com maior valor total em São Tiago em 2025.",
+  "persona": "auditor",
+  "phrasing_style": "imperativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa",
+   "dim_item_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "inner_join",
+   "where",
+   "group_by",
+   "order_by",
+   "limit"
+  ],
+  "tags": [
+   "join",
+   "ranking",
+   "agregacao"
+  ],
+  "gold_sql": "SELECT di.especificacao, SUM(di.total) AS total FROM dim_item_despesa di INNER JOIN fato_despesa d ON di.fato_despesa_id = d.id WHERE d.municipio = 'São Tiago' AND d.exercicio = 2025 GROUP BY di.especificacao ORDER BY total DESC, di.especificacao ASC LIMIT 5",
+  "answer_spec": {
+   "required_columns": [
+    "especificacao",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "dim_item_despesa.especificacao",
+    "dim_item_despesa.total",
+    "dim_item_despesa.fato_despesa_id = fato_despesa.id",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'São Tiago'",
+    "2025"
+   ],
+   "schema_links_rationale": "As especificações e seus totais estão em dim_item_despesa; o município/exercício em fato_despesa. Junto por fato_despesa_id = id, somo total por especificacao e pego o top 5.",
+   "classification_rationale": "Requer JOIN entre dim_item_despesa e fato_despesa, sem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select dim_item_despesa.especificacao, sum(dim_item_despesa.total) as total from dim_item_despesa join fato_despesa on dim_item_despesa.fato_despesa_id = fato_despesa.id where fato_despesa.municipio = 'São Tiago' and fato_despesa.exercicio = 2025 group by dim_item_despesa.especificacao order by total desc, especificacao asc limit 5",
+   "trap_notes": "A coluna de valor do item em dim_item_despesa chama-se 'total'; somo-a por especificacao.",
+   "tiebreaker_rationale": "ORDER BY total DESC + especificacao ASC garante top-5 determinístico.",
+   "self_correction": {
+    "flawed_sql": "SELECT di.especificacao, SUM(di.total) AS total FROM dim_item_despesa di INNER JOIN fato_despesa d ON di.fato_despesa_id = d.id WHERE d.municipio = 'São Tiago' AND d.exercicio = 2025 GROUP BY di.especificacao ORDER BY total DESC LIMIT 5",
+    "fix_rationale": "ORDER BY com chave única + LIMIT precisa de tiebreaker. Adiciono di.especificacao ASC."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT di.especificacao, SUM(di.total) AS total FROM dim_item_despesa di INNER JOIN fato_despesa d ON di.despesa_id = d.id WHERE d.municipio = 'São Tiago' AND d.exercicio = 2025 GROUP BY di.especificacao ORDER BY total DESC, di.especificacao ASC LIMIT 5",
+    "fix_rationale": "O erro indica coluna inexistente 'di.despesa_id'. A chave estrangeira em dim_item_despesa é 'fato_despesa_id'. Corrijo o JOIN."
+   }
+  }
+ },
+ {
+  "id": "B03-M04",
+  "input": "Mostre a receita arrecadada por mês em Carandaí em 2025, em ordem cronológica.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "sum",
+   "extract",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "temporal",
+   "agregacao"
+  ],
+  "gold_sql": "SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Carandaí' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes ORDER BY mes ASC",
+  "answer_spec": {
+   "required_columns": [
+    "mes",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.data",
+    "fato_receita.valor",
+    "fato_receita.municipio",
+    "fato_receita.exercicio",
+    "'Carandaí'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Receita por mês' extrai o mês de fato_receita.data e soma valor; filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, com EXTRACT e GROUP BY, sem JOIN nem aninhamento. Por usar função de data e agregação por mês, mas sem JOIN/subconsulta, classifico como NON-NESTED (medium).",
+   "intermediate_representation": "select extract(month from data)::int as mes, sum(valor) as total from fato_receita where municipio = 'Carandaí' and exercicio = 2025 and data is not null group by mes order by mes asc",
+   "trap_notes": "Faço cast ::int no EXTRACT para o mês ser inteiro e filtro data IS NOT NULL por segurança.",
+   "tiebreaker_rationale": "Após o GROUP BY o mês é único; ORDER BY mes ASC basta.",
+   "self_correction": {
+    "flawed_sql": "SELECT EXTRACT(MONTH FROM data) AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Carandaí' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes ORDER BY mes ASC",
+    "fix_rationale": "EXTRACT retorna numeric; faço cast ::int para o mês ser inteiro."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Carandaí' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes ORDER BY meses ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'meses' no ORDER BY. O alias correto é 'mes'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B03-M05",
+  "input": "Qual o valor médio das licitações por modalidade em São João del Rei em 2025, considerando apenas modalidades com pelo menos 20 licitações?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_licitacao"
+  ],
+  "sql_features": [
+   "avg",
+   "count",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having"
+  ],
+  "gold_sql": "SELECT modalidade, AVG(valor) AS media FROM fato_licitacao WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND valor IS NOT NULL GROUP BY modalidade HAVING COUNT(*) >= 20 ORDER BY media DESC, modalidade ASC",
+  "answer_spec": {
+   "required_columns": [
+    "modalidade",
+    "media"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_licitacao.modalidade",
+    "fato_licitacao.valor",
+    "fato_licitacao.municipio",
+    "fato_licitacao.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "Valor médio por modalidade com filtro de quantidade: AVG(valor) por modalidade, HAVING COUNT(*) >= 20.",
+   "classification_rationale": "Uma tabela com GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select modalidade, avg(valor) as media from fato_licitacao where municipio = 'São João del Rei' and exercicio = 2025 and valor is not null group by modalidade having count(*) >= 20 order by media desc, modalidade asc",
+   "trap_notes": "fato_licitacao.valor tem ~1% de nulos; filtro valor IS NOT NULL para a média não ser distorcida. O HAVING filtra modalidades com volume relevante.",
+   "tiebreaker_rationale": "ORDER BY media DESC + modalidade ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "SELECT modalidade, AVG(valor) AS media FROM fato_licitacao WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND valor IS NOT NULL AND COUNT(*) >= 20 GROUP BY modalidade ORDER BY media DESC, modalidade ASC",
+    "fix_rationale": "COUNT(*) não pode aparecer no WHERE. O filtro por contagem de grupo vai no HAVING. Movo COUNT(*) >= 20 para HAVING."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT modalidade, AVG(valor) AS media FROM fato_licitacao WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND valor IS NOT NULL GROUP modalidade HAVING COUNT(*) >= 20 ORDER BY media DESC, modalidade ASC",
+    "fix_rationale": "Erro de sintaxe: 'GROUP modalidade' sem o BY. Corrijo para 'GROUP BY modalidade'."
+   }
+  }
+ },
+ {
+  "id": "B03-H01",
+  "input": "Para cada município, mostre a licitação de maior valor em 2025 usando ROW_NUMBER, exibindo o município, o objeto e o valor.",
+  "persona": "jornalista",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_licitacao"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking"
+  ],
+  "gold_sql": "WITH ranked AS (SELECT municipio, objeto, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC, id ASC) AS rn FROM fato_licitacao WHERE exercicio = 2025 AND valor IS NOT NULL) SELECT municipio, objeto, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "objeto",
+    "valor"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_licitacao.municipio",
+    "fato_licitacao.objeto",
+    "fato_licitacao.valor",
+    "fato_licitacao.id",
+    "fato_licitacao.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Maior licitação por município: particiono fato_licitacao por municipio, ordeno por valor desc e pego a primeira linha de cada partição com ROW_NUMBER.",
+   "classification_rationale": "Usa CTE e função de janela ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with ranked as (select municipio, objeto, valor, row_number() over (partition by municipio order by valor desc, id asc) as rn from fato_licitacao where exercicio = 2025 and valor is not null) select municipio, objeto, valor from ranked where rn = 1 order by valor desc, municipio asc",
+   "trap_notes": "Filtro valor IS NOT NULL (≈1% nulos) para não escolher uma linha sem valor como 'maior'.",
+   "tiebreaker_rationale": "Dentro do OVER ordeno por valor DESC e id ASC para ROW_NUMBER determinístico em empates; a saída usa valor DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH ranked AS (SELECT municipio, objeto, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC) AS rn FROM fato_licitacao WHERE exercicio = 2025 AND valor IS NOT NULL) SELECT municipio, objeto, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipio ASC",
+    "fix_rationale": "O ORDER BY da janela tem só valor DESC; em empates o ROW_NUMBER fica não-determinístico. Adiciono id ASC como desempate dentro do OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH ranked AS (SELECT municipio, objeto, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC, id ASC) AS rn FROM fato_licitacao WHERE exercicio = 2025 AND valor IS NOT NULL) SELECT municipio, objeto, valor, rn FROM ranked WHERE rn = 1 GROUP BY municipio ORDER BY valor DESC, municipio ASC",
+    "fix_rationale": "O erro indica colunas no SELECT fora do GROUP BY. Não há agregação aqui; removo o 'GROUP BY municipio' e a coluna rn desnecessária, retornando municipio, objeto, valor."
+   }
+  }
+ },
+ {
+  "id": "B03-H02",
+  "input": "Quais municípios gastaram em saúde acima da média de gasto em saúde dos municípios em 2025?",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "subquery",
+   "ilike",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "cte",
+   "subquery",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "WITH saude AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM saude WHERE total > (SELECT AVG(total) FROM saude) ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Preciso do gasto em saúde por município (sub-pergunta na CTE 'saude') e comparar cada total com a média desses totais (subconsulta de agregação).",
+   "classification_rationale": "Usa CTE e subconsulta escalar (SELECT AVG(total) FROM saude) no WHERE. NESTED (hard).",
+   "intermediate_representation": "with saude as (select municipio, sum(valor) as total from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio) select municipio, total from saude where total > (select avg(total) from saude) order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: uso ILIKE '10 - SA_DE%' para somar '10 - SAÚDE' e '10 - SAUDE'. A média é calculada sobre os totais por município (a CTE), não sobre as linhas brutas.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "WITH saude AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM saude WHERE total > AVG(total) ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Não se pode usar AVG(total) diretamente no WHERE sem subconsulta/agrupamento. Comparo com uma subconsulta escalar: (SELECT AVG(total) FROM saude)."
+   },
+   "error_correction": {
+    "broken_sql": "WITH saude AS (SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio) SELECT municipio, total FROM saude WHERE total > (SELECT AVG(total) FROM saudes) ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O erro indica relação inexistente 'saudes' na subconsulta. A CTE chama-se 'saude'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B03-H03",
+  "input": "Liste os 10 maiores contratos por valor global em 2025, mostrando o município, o contratado e o valor global.",
+  "persona": "auditor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "dim_contrato",
+   "fato_licitacao"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "inner_join",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking",
+   "join"
+  ],
+  "gold_sql": "WITH contratos AS (SELECT l.municipio, c.contratado, c.valor_global, ROW_NUMBER() OVER (ORDER BY c.valor_global DESC, c.fato_licitacao_id ASC, c.seq ASC) AS rn FROM dim_contrato c INNER JOIN fato_licitacao l ON c.fato_licitacao_id = l.id WHERE l.exercicio = 2025 AND c.valor_global IS NOT NULL) SELECT municipio, contratado, valor_global FROM contratos WHERE rn <= 10 ORDER BY valor_global DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "contratado",
+    "valor_global"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "dim_contrato.contratado",
+    "dim_contrato.valor_global",
+    "dim_contrato.fato_licitacao_id = fato_licitacao.id",
+    "fato_licitacao.municipio",
+    "fato_licitacao.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Os contratos (contratado, valor_global) estão em dim_contrato, ligados a fato_licitacao por fato_licitacao_id = id (que traz o município). Ranqueio por valor_global e pego os 10 maiores.",
+   "classification_rationale": "Usa CTE, JOIN e função de janela ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with contratos as (select l.municipio, c.contratado, c.valor_global, row_number() over (order by c.valor_global desc, c.fato_licitacao_id asc, c.seq asc) as rn from dim_contrato c join fato_licitacao l on c.fato_licitacao_id = l.id where l.exercicio = 2025 and c.valor_global is not null) select municipio, contratado, valor_global from contratos where rn <= 10 order by valor_global desc, municipio asc",
+   "trap_notes": "dim_contrato tem chave composta (fato_licitacao_id, seq); uso fato_licitacao_id e seq como desempate no ROW_NUMBER. Filtro valor_global IS NOT NULL.",
+   "tiebreaker_rationale": "No OVER, ordeno por valor_global DESC e desempato por fato_licitacao_id ASC, seq ASC para ROW_NUMBER determinístico; a saída usa valor_global DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH contratos AS (SELECT l.municipio, c.contratado, c.valor_global, ROW_NUMBER() OVER (ORDER BY c.valor_global DESC) AS rn FROM dim_contrato c INNER JOIN fato_licitacao l ON c.fato_licitacao_id = l.id WHERE l.exercicio = 2025 AND c.valor_global IS NOT NULL) SELECT municipio, contratado, valor_global FROM contratos WHERE rn <= 10 ORDER BY valor_global DESC, municipio ASC",
+    "fix_rationale": "O ROW_NUMBER tem só valor_global DESC; em empates o top-10 fica não-determinístico. Adiciono fato_licitacao_id ASC, seq ASC como desempate dentro do OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH contratos AS (SELECT l.municipio, c.contratado, c.valor_global, ROW_NUMBER() OVER (ORDER BY c.valor_global DESC, c.fato_licitacao_id ASC, c.seq ASC) AS rn FROM dim_contrato c INNER JOIN fato_licitacao l ON c.fato_licitacao_id = l.id WHERE l.exercicio = 2025 AND c.valor_global IS NOT NULL) SELECT municipio, contratado, valor_global FROM contratos WHERE rn <= 10 ORDER BY valor_global DESC, municipio ASC, contratados ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'contratados' no ORDER BY. A coluna é 'contratado'; na verdade ela é desnecessária aqui, então removo o termo extra do ORDER BY."
+   }
+  }
+ }
+]

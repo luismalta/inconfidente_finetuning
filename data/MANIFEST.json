@@ -1,0 +1,67 @@
+{
+  "accepted": 298,
+  "by_difficulty": {
+    "easy": 118,
+    "medium": 86,
+    "hard": 94
+  },
+  "by_persona": {
+    "jornalista": 67,
+    "cidadao": 49,
+    "gestor": 80,
+    "auditor": 102
+  },
+  "sql_features": {
+    "count": 89,
+    "where": 142,
+    "sum": 138,
+    "order_by": 190,
+    "limit": 60,
+    "case": 2,
+    "inner_join": 73,
+    "group_by": 151,
+    "ilike": 23,
+    "having": 26,
+    "split_part": 3,
+    "extract": 26,
+    "cte": 70,
+    "row_number": 21,
+    "window": 65,
+    "lag": 8,
+    "subquery": 19,
+    "distinct": 18,
+    "left_join": 2,
+    "avg": 28,
+    "rank": 8,
+    "except": 3,
+    "substring": 14,
+    "max": 13,
+    "dense_rank": 3,
+    "intersect": 5,
+    "between": 4,
+    "ntile": 7,
+    "union": 1,
+    "min": 7,
+    "coalesce": 2,
+    "percentile": 3
+  },
+  "tables": {
+    "fato_licitacao": 67,
+    "fato_receita": 35,
+    "fato_despesa": 153,
+    "fato_orcamento_despesa": 17,
+    "dim_unidade_gestora": 9,
+    "dim_empenho_subempenho": 21,
+    "fato_orcamento_receita": 9,
+    "fato_lancamento": 14,
+    "dim_item_licitacao": 15,
+    "dim_nota_fiscal": 9,
+    "dim_item_despesa": 15,
+    "dim_contrato": 12
+  },
+  "target": {
+    "min": 300,
+    "max": 600,
+    "progress": 298
+  }
+}

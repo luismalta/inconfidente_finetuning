@@ -1,0 +1,172 @@
+[
+ {
+  "id": "B12-M04",
+  "input": "Quais funções tiveram mais de 1 milhão em despesas em São João del Rei em 2025? Use o código da função.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "substring",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 GROUP BY codigo HAVING SUM(valor) > 1000000 ORDER BY total DESC, codigo ASC",
+  "answer_spec": {
+   "required_columns": [
+    "codigo",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.funcao",
+    "fato_despesa.valor",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo despesas por código de função e mantenho as acima de 1 milhão (HAVING); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select substring(funcao from 1 for 2) as codigo, sum(valor) as total from fato_despesa where municipio = 'São João del Rei' and exercicio = 2025 group by codigo having sum(valor) > 1000000 order by total desc, codigo asc",
+   "trap_notes": "TRAP funcao: agrupo pelo código de 2 dígitos (SUBSTRING) para unir variantes acentuadas.",
+   "tiebreaker_rationale": "ORDER BY total DESC + codigo ASC.",
+   "self_correction": {
+    "flawed_sql": "SELECT funcao, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 GROUP BY funcao HAVING SUM(valor) > 1000000 ORDER BY total DESC, funcao ASC",
+    "fix_rationale": "Agrupar por funcao (texto cru) separa variantes acentuadas. Agrupo pelo código SUBSTRING(funcao FROM 1 FOR 2)."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 GROUP BY codigo HAVING SUM(valor) > 1000000 ORDER BY total DESC, codgo ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'codgo' no ORDER BY. O alias é 'codigo'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B12-H01",
+  "input": "Para cada município, mostre a maior despesa de 2025 com ROW_NUMBER, exibindo o município, o credor e o valor.",
+  "persona": "jornalista",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking"
+  ],
+  "gold_sql": "WITH ranked AS (SELECT municipio, credor, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC, id ASC) AS rn FROM fato_despesa WHERE exercicio = 2025) SELECT municipio, credor, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "credor",
+    "valor"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.credor",
+    "fato_despesa.valor",
+    "fato_despesa.id",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Maior despesa por município: particiono por municipio, ordeno por valor desc e pego a primeira de cada partição com ROW_NUMBER.",
+   "classification_rationale": "Usa CTE e ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with ranked as (select municipio, credor, valor, row_number() over (partition by municipio order by valor desc, id asc) as rn from fato_despesa where exercicio = 2025) select municipio, credor, valor from ranked where rn = 1 order by valor desc, municipio asc",
+   "trap_notes": "Sem filtro de funcao/credor; traps não se aplicam.",
+   "tiebreaker_rationale": "No OVER: valor DESC, id ASC; saída: valor DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH ranked AS (SELECT municipio, credor, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC) AS rn FROM fato_despesa WHERE exercicio = 2025) SELECT municipio, credor, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipio ASC",
+    "fix_rationale": "ROW_NUMBER com só valor DESC é não-determinístico em empates. Adiciono id ASC no OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH ranked AS (SELECT municipio, credor, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC, id ASC) AS rn FROM fato_despesa WHERE exercicio = 2025) SELECT municipio, credor, valor FROM ranked WHERE rn = 1 ORDER BY valorr DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'valorr' no ORDER BY. A coluna é 'valor'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B12-H03",
+  "input": "Quais municípios gastaram mais de 1 milhão tanto em saúde quanto em assistência social (função 08) em 2025?",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "intersect",
+   "ilike",
+   "substring",
+   "sum",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "intersect",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 INTERSECT SELECT municipio FROM fato_despesa WHERE SUBSTRING(funcao FROM 1 FOR 2) = '08' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 ORDER BY municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.0,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Municípios com >1mi em saúde E em assistência social: dois conjuntos (um por função, com HAVING) combinados por INTERSECT.",
+   "classification_rationale": "Usa INTERSECT entre duas agregações com HAVING. NESTED (hard).",
+   "intermediate_representation": "select municipio from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio having sum(valor) > 1000000 intersect select municipio from fato_despesa where substring(funcao from 1 for 2) = '08' and exercicio = 2025 group by municipio having sum(valor) > 1000000 order by municipio asc",
+   "trap_notes": "TRAP funcao: saúde via ILIKE '10 - SA_DE%' (variantes acentuadas) e assistência social via SUBSTRING(funcao FROM 1 FOR 2) = '08'. INTERSECT devolve municípios nos dois conjuntos.",
+   "tiebreaker_rationale": "ORDER BY municipio ASC sobre a coluna única.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio FROM fato_despesa WHERE funcao = '10 - SAÚDE' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 INTERSECT SELECT municipio FROM fato_despesa WHERE SUBSTRING(funcao FROM 1 FOR 2) = '08' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 ORDER BY municipio ASC",
+    "fix_rationale": "O primeiro ramo usa igualdade exata '10 - SAÚDE', perdendo '10 - SAUDE'. Troco por ILIKE '10 - SA_DE%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 1000000 INTERSECT SELECT municipio FROM fato_despesa WHERE SUBSTRING(funcao FROM 1 FOR 2) = '08' AND exercicio = 2025 GROUP BY municipios HAVING SUM(valor) > 1000000 ORDER BY municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'municipios' no GROUP BY do segundo ramo. A coluna é 'municipio'. Corrijo o nome."
+   }
+  }
+ }
+]

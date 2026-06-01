@@ -1,0 +1,329 @@
+[
+ {
+  "id": "B07-E03",
+  "input": "Qual o maior valor de licitação registrado em Itumirim em 2025?",
+  "persona": "jornalista",
+  "phrasing_style": "interrogativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_licitacao"
+  ],
+  "sql_features": [
+   "max",
+   "where"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT MAX(valor) AS maior FROM fato_licitacao WHERE municipio = 'Itumirim' AND exercicio = 2025",
+  "answer_spec": {
+   "required_columns": [
+    "maior"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "irrelevant"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_licitacao.valor",
+    "fato_licitacao.municipio",
+    "fato_licitacao.exercicio",
+    "'Itumirim'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Maior valor de licitação' pede MAX(fato_licitacao.valor); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, agregado simples, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "MAX ignora valores nulos automaticamente.",
+   "tiebreaker_rationale": null,
+   "self_correction": {
+    "flawed_sql": "SELECT valor AS maior FROM fato_licitacao WHERE municipio = 'Itumirim' AND exercicio = 2025",
+    "fix_rationale": "Sem agregação isso retorna várias linhas, não o maior valor. Uso MAX(valor)."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT MAX(valor) AS maior FROM fato_licitacao WHERE municipio = 'Itumirim' AND exercicio = 2025 AND MAX(valor) > 0",
+    "fix_rationale": "Função de agregação não pode ir no WHERE. A condição é redundante; removo 'AND MAX(valor) > 0'."
+   }
+  }
+ },
+ {
+  "id": "B07-E04",
+  "input": "Qual o menor saldo atual entre as fichas orçamentárias de Luminárias em 2025?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "easy",
+  "tables": [
+   "fato_orcamento_despesa"
+  ],
+  "sql_features": [
+   "min",
+   "where"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT MIN(saldo_atual) AS menor_saldo FROM fato_orcamento_despesa WHERE municipio = 'Luminárias' AND exercicio = 2025",
+  "answer_spec": {
+   "required_columns": [
+    "menor_saldo"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "irrelevant"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_orcamento_despesa.saldo_atual",
+    "fato_orcamento_despesa.municipio",
+    "fato_orcamento_despesa.exercicio",
+    "'Luminárias'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Menor saldo atual' pede MIN(fato_orcamento_despesa.saldo_atual); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, agregado simples, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "saldo_atual pode ser negativo; MIN devolve o mais negativo.",
+   "tiebreaker_rationale": null,
+   "self_correction": {
+    "flawed_sql": "SELECT MAX(saldo_atual) AS menor_saldo FROM fato_orcamento_despesa WHERE municipio = 'Luminárias' AND exercicio = 2025",
+    "fix_rationale": "A pergunta é sobre o menor saldo, mas o SQL usa MAX. Troco para MIN(saldo_atual)."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT MIN(saldo_atuall) AS menor_saldo FROM fato_orcamento_despesa WHERE municipio = 'Luminárias' AND exercicio = 2025",
+    "fix_rationale": "O erro indica coluna inexistente 'saldo_atuall'. A coluna é 'saldo_atual'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B07-M02",
+  "input": "Quais categorias econômicas tiveram mais de 1 milhão em despesas em São João del Rei em 2025?",
+  "persona": "gestor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having"
+  ],
+  "gold_sql": "SELECT categoria_economica, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 GROUP BY categoria_economica HAVING SUM(valor) > 1000000 ORDER BY total DESC, categoria_economica ASC",
+  "answer_spec": {
+   "required_columns": [
+    "categoria_economica",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.categoria_economica",
+    "fato_despesa.valor",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo despesas por categoria_economica e mantenho as acima de 1 milhão (HAVING); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select categoria_economica, sum(valor) as total from fato_despesa where municipio = 'São João del Rei' and exercicio = 2025 group by categoria_economica having sum(valor) > 1000000 order by total desc, categoria_economica asc",
+   "trap_notes": "categoria_economica é texto de alta cardinalidade; agrupo pelo valor cru. O filtro de total vai no HAVING.",
+   "tiebreaker_rationale": "ORDER BY total DESC + categoria_economica ASC para estabilidade.",
+   "self_correction": {
+    "flawed_sql": "SELECT categoria_economica, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND SUM(valor) > 1000000 GROUP BY categoria_economica ORDER BY total DESC, categoria_economica ASC",
+    "fix_rationale": "SUM(valor) não pode ir no WHERE. Movo o filtro para HAVING SUM(valor) > 1000000."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT categoria_economica, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 GROUP BY categoria_economica HAVING SUM(valor) > 1000000 ORDER BY total DESC, categoria ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'categoria' no ORDER BY. A coluna é 'categoria_economica'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B07-H01",
+  "input": "Para Resende Costa em 2025, mostre a receita arrecadada por mês e a variação em relação ao mês anterior, em ordem cronológica.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "cte",
+   "lag",
+   "window",
+   "extract",
+   "sum",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "temporal"
+  ],
+  "gold_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Resende Costa' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM mensal ORDER BY mes ASC",
+  "answer_spec": {
+   "required_columns": [
+    "mes",
+    "total",
+    "variacao"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.data",
+    "fato_receita.valor",
+    "fato_receita.municipio",
+    "fato_receita.exercicio",
+    "'Resende Costa'",
+    "2025"
+   ],
+   "schema_links_rationale": "A variação mês a mês exige primeiro a receita por mês (CTE) e depois LAG para comparar com o mês anterior.",
+   "classification_rationale": "Usa CTE e função de janela LAG. NESTED (hard).",
+   "intermediate_representation": "with mensal as (select extract(month from data)::int as mes, sum(valor) as total from fato_receita where municipio = 'Resende Costa' and exercicio = 2025 and data is not null group by mes) select mes, total, total - lag(total) over (order by mes) as variacao from mensal order by mes asc",
+   "trap_notes": "Uso a data da receita (coluna 'data') e cast ::int no mês.",
+   "tiebreaker_rationale": "Após o GROUP BY o mês é único; ORDER BY mes ASC basta.",
+   "self_correction": {
+    "flawed_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Resende Costa' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes) SELECT mes, total, total - LAG(total) OVER () AS variacao FROM mensal ORDER BY mes ASC",
+    "fix_rationale": "O LAG sem ORDER BY na janela não define o mês anterior. Adiciono OVER (ORDER BY mes)."
+   },
+   "error_correction": {
+    "broken_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'Resende Costa' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes) SELECT mes, total, total - LAG(total) OVER (ORDER BY mes) AS variacao FROM mensal ORDER BY mes ASC, variacoes",
+    "fix_rationale": "O erro indica coluna inexistente 'variacoes' no ORDER BY. Removo o termo inválido; ordeno por mes ASC."
+   }
+  }
+ },
+ {
+  "id": "B07-H02",
+  "input": "Para cada município, qual a função (código) com maior gasto em 2025? Mostre o município, o código e o total.",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "substring",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "WITH f AS (SELECT municipio, SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio, codigo), r AS (SELECT municipio, codigo, total, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY total DESC, codigo ASC) AS rn FROM f) SELECT municipio, codigo, total FROM r WHERE rn = 1 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "codigo",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.funcao",
+    "fato_despesa.valor",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Por município, a função de maior gasto: somo por (municipio, código de função) na CTE 'f' e aplico ROW_NUMBER particionado por municipio.",
+   "classification_rationale": "Usa múltiplas CTEs e ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with f as (select municipio, substring(funcao from 1 for 2) as codigo, sum(valor) as total from fato_despesa where exercicio = 2025 group by municipio, codigo), r as (select municipio, codigo, total, row_number() over (partition by municipio order by total desc, codigo asc) as rn from f) select municipio, codigo, total from r where rn = 1 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: agrupo pelo código de 2 dígitos (SUBSTRING) para unir variantes acentuadas. ROW_NUMBER particionado seleciona a maior função de cada município.",
+   "tiebreaker_rationale": "No OVER, ordeno por total DESC e codigo ASC; a saída usa total DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH f AS (SELECT municipio, SUBSTRING(funcao FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio, codigo), r AS (SELECT municipio, codigo, total, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY total DESC) AS rn FROM f) SELECT municipio, codigo, total FROM r WHERE rn = 1 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O ROW_NUMBER com só total DESC fica não-determinístico em empates. Adiciono codigo ASC como desempate no OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH f AS (SELECT municipio, SUBSTRING(funcaoo FROM 1 FOR 2) AS codigo, SUM(valor) AS total FROM fato_despesa WHERE exercicio = 2025 GROUP BY municipio, codigo), r AS (SELECT municipio, codigo, total, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY total DESC, codigo ASC) AS rn FROM f) SELECT municipio, codigo, total FROM r WHERE rn = 1 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'funcaoo'. A coluna é 'funcao'. Corrijo o nome dentro do SUBSTRING."
+   }
+  }
+ },
+ {
+  "id": "B07-H03",
+  "input": "Para São João del Rei em 2025, mostre a receita arrecadada por mês e o total acumulado ao longo do ano, em ordem cronológica.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "cte",
+   "window",
+   "extract",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "temporal"
+  ],
+  "gold_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM mensal ORDER BY mes ASC",
+  "answer_spec": {
+   "required_columns": [
+    "mes",
+    "total",
+    "acumulado"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.data",
+    "fato_receita.valor",
+    "fato_receita.municipio",
+    "fato_receita.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "Somo a receita por mês (CTE) e calculo o acumulado ao longo do ano com SUM OVER ordenado por mês (running total).",
+   "classification_rationale": "Usa CTE e função de janela SUM OVER com frame. NESTED (hard).",
+   "intermediate_representation": "with mensal as (select extract(month from data)::int as mes, sum(valor) as total from fato_receita where municipio = 'São João del Rei' and exercicio = 2025 and data is not null group by mes) select mes, total, sum(total) over (order by mes rows between unbounded preceding and current row) as acumulado from mensal order by mes asc",
+   "trap_notes": "O acumulado é um running total: SUM(total) OVER (ORDER BY mes ...). O mês é único após o GROUP BY, então a ordenação por mes já é determinística.",
+   "tiebreaker_rationale": "Mês é único após o GROUP BY; ORDER BY mes ASC basta na janela e na saída.",
+   "self_correction": {
+    "flawed_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes) SELECT mes, total, SUM(total) OVER () AS acumulado FROM mensal ORDER BY mes ASC",
+    "fix_rationale": "SUM(total) OVER () dá o total geral em todas as linhas, não o acumulado. Para o acumulado ordeno a janela por mês: OVER (ORDER BY mes ...)."
+   },
+   "error_correction": {
+    "broken_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data)::int AS mes, SUM(valor) AS total FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND data IS NOT NULL GROUP BY mes) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING) AS acumulado FROM mensal ORDER BY mes ASC",
+    "fix_rationale": "Erro de sintaxe no frame: 'ROWS BETWEEN UNBOUNDED PRECEDING' está incompleto. Corrijo para ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW."
+   }
+  }
+ }
+]

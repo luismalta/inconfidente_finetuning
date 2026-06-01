@@ -1,0 +1,277 @@
+[
+ {
+  "id": "B09-E03",
+  "input": "Queria saber o valor total orçado de receita em São João del Rei em 2025.",
+  "persona": "gestor",
+  "phrasing_style": "indireto",
+  "difficulty": "easy",
+  "tables": [
+   "fato_orcamento_receita"
+  ],
+  "sql_features": [
+   "sum",
+   "where"
+  ],
+  "tags": [
+   "agregacao",
+   "filtro_municipio"
+  ],
+  "gold_sql": "SELECT SUM(valor) AS total_orcado FROM fato_orcamento_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+  "answer_spec": {
+   "required_columns": [
+    "total_orcado"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "irrelevant"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_orcamento_receita.valor",
+    "fato_orcamento_receita.municipio",
+    "fato_orcamento_receita.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "'Valor total orçado de receita' pede SUM(fato_orcamento_receita.valor); filtros municipio e exercicio.",
+   "classification_rationale": "Uma tabela, sem JOIN nem aninhamento. EASY.",
+   "intermediate_representation": null,
+   "trap_notes": "Uso a tabela de orçamento de receita (fato_orcamento_receita), não a receita arrecadada (fato_receita).",
+   "tiebreaker_rationale": null,
+   "self_correction": {
+    "flawed_sql": "SELECT SUM(valor) AS total_orcado FROM fato_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025",
+    "fix_rationale": "A pergunta é sobre a receita orçada, mas usei fato_receita (arrecadada). Troco para fato_orcamento_receita."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT SUM(valor) AS total_orcado FROM fato_orcamento_receita WHERE municipio = 'São João del Rei' AND exercicio = 2025 GROUP",
+    "fix_rationale": "Erro de sintaxe: 'GROUP' sem 'BY' e sem colunas. Como é um total único, removo a cláusula."
+   }
+  }
+ },
+ {
+  "id": "B09-M05",
+  "input": "Quais municípios investiram mais de 2 milhões em educação em 2025?",
+  "persona": "jornalista",
+  "phrasing_style": "interrogativo",
+  "difficulty": "medium",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "sum",
+   "ilike",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "agregacao",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 ORDER BY total DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "total"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Gasto em educação por município com filtro de mais de 2 milhões: SUM(valor) por municipio, função educação, HAVING.",
+   "classification_rationale": "Uma tabela, GROUP BY + HAVING, sem JOIN nem aninhamento. NON-NESTED (medium).",
+   "intermediate_representation": "select municipio, sum(valor) as total from fato_despesa where funcao ilike '12 - EDUCA%' and exercicio = 2025 group by municipio having sum(valor) > 2000000 order by total desc, municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '12 - EDUCA%' captura '12 - EDUCAÇÃO'/'12 - EDUCACAO'. Igualdade exata perderia metade.",
+   "tiebreaker_rationale": "ORDER BY total DESC + municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao = '12 - EDUCAÇÃO' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 2000000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "Igualdade exata em '12 - EDUCAÇÃO' ignora '12 - EDUCACAO'. Troco por ILIKE '12 - EDUCA%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio, SUM(valor) AS total FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valores) > 2000000 ORDER BY total DESC, municipio ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'valores' no HAVING. A coluna é 'valor'. Corrijo para SUM(valor)."
+   }
+  }
+ },
+ {
+  "id": "B09-H01",
+  "input": "Para cada município, mostre a maior receita individual de 2025 usando ROW_NUMBER, exibindo o município, o nome e o valor.",
+  "persona": "jornalista",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_receita"
+  ],
+  "sql_features": [
+   "cte",
+   "row_number",
+   "window",
+   "where",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "ranking"
+  ],
+  "gold_sql": "WITH ranked AS (SELECT municipio, nome, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC, id ASC) AS rn FROM fato_receita WHERE exercicio = 2025) SELECT municipio, nome, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio",
+    "nome",
+    "valor"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_receita.municipio",
+    "fato_receita.nome",
+    "fato_receita.valor",
+    "fato_receita.id",
+    "fato_receita.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Maior receita por município: particiono fato_receita por municipio, ordeno por valor desc e pego a primeira de cada partição com ROW_NUMBER.",
+   "classification_rationale": "Usa CTE e ROW_NUMBER. NESTED (hard).",
+   "intermediate_representation": "with ranked as (select municipio, nome, valor, row_number() over (partition by municipio order by valor desc, id asc) as rn from fato_receita where exercicio = 2025) select municipio, nome, valor from ranked where rn = 1 order by valor desc, municipio asc",
+   "trap_notes": "Sem filtro de funcao/credor; traps não se aplicam.",
+   "tiebreaker_rationale": "No OVER ordeno por valor DESC, id ASC para ROW_NUMBER determinístico; saída por valor DESC, municipio ASC.",
+   "self_correction": {
+    "flawed_sql": "WITH ranked AS (SELECT municipio, nome, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC) AS rn FROM fato_receita WHERE exercicio = 2025) SELECT municipio, nome, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipio ASC",
+    "fix_rationale": "ROW_NUMBER com só valor DESC é não-determinístico em empates. Adiciono id ASC no OVER."
+   },
+   "error_correction": {
+    "broken_sql": "WITH ranked AS (SELECT municipio, nome, valor, ROW_NUMBER() OVER (PARTITION BY municipio ORDER BY valor DESC, id ASC) AS rn FROM fato_receita WHERE exercicio = 2025) SELECT municipio, nome, valor FROM ranked WHERE rn = 1 ORDER BY valor DESC, municipios ASC",
+    "fix_rationale": "O erro indica coluna inexistente 'municipios' no ORDER BY. A coluna é 'municipio'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B09-H02",
+  "input": "Para São João del Rei em 2025, mostre o total empenhado por mês e o total acumulado ao longo do ano, em ordem cronológica.",
+  "persona": "gestor",
+  "phrasing_style": "imperativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "cte",
+   "window",
+   "extract",
+   "sum",
+   "where",
+   "group_by",
+   "order_by"
+  ],
+  "tags": [
+   "window",
+   "cte",
+   "temporal"
+  ],
+  "gold_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data_do_empenho)::int AS mes, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND data_do_empenho IS NOT NULL GROUP BY mes) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM mensal ORDER BY mes ASC",
+  "answer_spec": {
+   "required_columns": [
+    "mes",
+    "total",
+    "acumulado"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.01,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.data_do_empenho",
+    "fato_despesa.valor",
+    "fato_despesa.municipio",
+    "fato_despesa.exercicio",
+    "'São João del Rei'",
+    "2025"
+   ],
+   "schema_links_rationale": "Total empenhado por mês (CTE) e acumulado ao longo do ano com SUM OVER ordenado por mês.",
+   "classification_rationale": "Usa CTE e SUM OVER com frame. NESTED (hard).",
+   "intermediate_representation": "with mensal as (select extract(month from data_do_empenho)::int as mes, sum(valor) as total from fato_despesa where municipio = 'São João del Rei' and exercicio = 2025 and data_do_empenho is not null group by mes) select mes, total, sum(total) over (order by mes rows between unbounded preceding and current row) as acumulado from mensal order by mes asc",
+   "trap_notes": "Running total via SUM OVER (ORDER BY mes ...). Mês único após GROUP BY.",
+   "tiebreaker_rationale": "Mês único; ORDER BY mes ASC basta.",
+   "self_correction": {
+    "flawed_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data_do_empenho)::int AS mes, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND data_do_empenho IS NOT NULL GROUP BY mes) SELECT mes, total, SUM(total) OVER () AS acumulado FROM mensal ORDER BY mes ASC",
+    "fix_rationale": "SUM(total) OVER () dá o total geral, não o acumulado. Ordeno a janela por mês: OVER (ORDER BY mes ...)."
+   },
+   "error_correction": {
+    "broken_sql": "WITH mensal AS (SELECT EXTRACT(MONTH FROM data_do_empenho)::int AS mes, SUM(valor) AS total FROM fato_despesa WHERE municipio = 'São João del Rei' AND exercicio = 2025 AND data_do_empenho IS NOT NULL GROUP BY mes) SELECT mes, total, SUM(total) OVER (ORDER BY mes ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS acumulado FROM mensais ORDER BY mes ASC",
+    "fix_rationale": "O erro indica relação inexistente 'mensais'. A CTE chama-se 'mensal'. Corrijo o nome."
+   }
+  }
+ },
+ {
+  "id": "B09-H03",
+  "input": "Quais municípios gastaram mais de 800 mil tanto em saúde quanto em educação em 2025?",
+  "persona": "auditor",
+  "phrasing_style": "interrogativo",
+  "difficulty": "hard",
+  "tables": [
+   "fato_despesa"
+  ],
+  "sql_features": [
+   "intersect",
+   "ilike",
+   "sum",
+   "where",
+   "group_by",
+   "having",
+   "order_by"
+  ],
+  "tags": [
+   "intersect",
+   "having",
+   "data_quality",
+   "filtro_funcao"
+  ],
+  "gold_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 800000 INTERSECT SELECT municipio FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 800000 ORDER BY municipio ASC",
+  "answer_spec": {
+   "required_columns": [
+    "municipio"
+   ],
+   "optional_columns": [],
+   "numeric_tolerance": 0.0,
+   "row_order": "ordered"
+  },
+  "reasoning": {
+   "schema_links": [
+    "fato_despesa.municipio",
+    "fato_despesa.valor",
+    "fato_despesa.funcao",
+    "fato_despesa.exercicio",
+    "2025"
+   ],
+   "schema_links_rationale": "Municípios com >800k em saúde E em educação: dois conjuntos (um por função, com HAVING) combinados por INTERSECT.",
+   "classification_rationale": "Usa INTERSECT entre duas agregações. NESTED (hard).",
+   "intermediate_representation": "select municipio from fato_despesa where funcao ilike '10 - SA_DE%' and exercicio = 2025 group by municipio having sum(valor) > 800000 intersect select municipio from fato_despesa where funcao ilike '12 - EDUCA%' and exercicio = 2025 group by municipio having sum(valor) > 800000 order by municipio asc",
+   "trap_notes": "TRAP funcao: ILIKE '10 - SA_DE%' e '12 - EDUCA%' capturam as variantes. INTERSECT devolve municípios nos dois conjuntos.",
+   "tiebreaker_rationale": "ORDER BY municipio ASC sobre a coluna única.",
+   "self_correction": {
+    "flawed_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 800000 INTERSECT SELECT municipio FROM fato_despesa WHERE funcao = '12 - EDUCAÇÃO' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 800000 ORDER BY municipio ASC",
+    "fix_rationale": "O segundo ramo usa igualdade exata, perdendo a variante sem acento. Troco por ILIKE '12 - EDUCA%'."
+   },
+   "error_correction": {
+    "broken_sql": "SELECT municipio FROM fato_despesa WHERE funcao ILIKE '10 - SA_DE%' AND exercicio = 2025 GROUP BY municipio HAVING SUM(valor) > 800000 INTERSECT SELECT municipio FROM fato_despesa WHERE funcao ILIKE '12 - EDUCA%' AND exercicio = 2025 GROUP municipio HAVING SUM(valor) > 800000 ORDER BY municipio ASC",
+    "fix_rationale": "Erro de sintaxe no segundo ramo: 'GROUP municipio' sem o BY. Corrijo para 'GROUP BY municipio'."
+   }
+  }
+ }
+]
