@@ -47,11 +47,10 @@ test_datasets:
     split: train
 dataset_prepared_path: ./last_run_prepared
 
-# 1280: system enxuto (join map + regras-chave, SEM o DDL — os schema_links da
-# pergunta nomeiam as colunas). Max ~1212 tokens; mantém os 193 pares. O tensor
-# de logits (chosen+rejected × vocab 152k em fp32) cai de ~2.7 para ~1.5 GB — o
-# que finalmente cabe em 16 GB. DDL completo dava OOM mesmo com GPU livre.
-sequence_len: 1280
+# 1024: system enxuto (join map + regras, SEM DDL). Mantém 190/193 pares. O run
+# completo a 1280 chegou a 21/25 passos e OOM (memória sobe ~12->13.6 GB ao longo
+# dos passos + spikes de eval); 1024 dá margem real no tensor de logits.
+sequence_len: 1024
 sample_packing: false              # incompatível com RL; mantém correto
 pad_to_sequence_len: false         # batch 1: padding ao global desperdiça memória
 
@@ -81,7 +80,7 @@ sdp_attention: true                # estável na Blackwell; sem build de flash-a
 
 warmup_ratio: 0.1
 logging_steps: 5
-evals_per_epoch: 4
+evals_per_epoch: 0                 # sem eval: o forward na validação spikava a VRAM
 saves_per_epoch: 1
 
 special_tokens:

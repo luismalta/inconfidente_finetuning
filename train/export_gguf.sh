@@ -28,7 +28,7 @@ done
 QUANT_LC="${QUANT,,}"
 QUANT_UC="${QUANT^^}"
 
-MERGED_DIR="./outputs/qwen3-14b-din/merged"
+MERGED_DIR="${MERGED_DIR:-./outputs/qwen3-14b-din/merged}"
 LLAMA_DIR="./llama.cpp"
 # Intermediário q8_0 (~15 GB): praticamente sem perda e cabe junto com o merged.
 Q8_GGUF="${NAME}-q8_0.gguf"
