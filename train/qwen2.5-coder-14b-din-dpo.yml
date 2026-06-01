@@ -26,27 +26,34 @@ liger_glu_activation: true
 load_in_4bit: true                 # QLoRA — obrigatório em 16 GB
 strict: false
 
-# --- RL / DPO --------------------------------------------------------------
-rl: dpo
-rl_beta: 0.1                        # penalidade KL do DPO (sigmoid loss padrão)
+# --- RL / preferência (ORPO) -----------------------------------------------
+# ORPO em vez de DPO: é monolítico (SFT + odds-ratio numa só loss), SEM modelo de
+# referência. DPO mantinha política + referência, ambos materializando logits
+# sobre o vocab de 152k → ~2× a memória, OOM intratável num 14B em 16 GB. ORPO
+# usa os mesmos pares chosen/rejected e cabe. (Liger DPO não suporta PEFT;
+# precompute_ref/activation_offloading testados e não bastaram.)
+rl: orpo
+rl_beta: 0.1                        # peso lambda do termo de odds-ratio
 
 # --- dataset (formato de preferência) --------------------------------------
-chat_template: qwen2.5             # ChatML; eos <|im_end|>
+# SEM `type`: os pares já vêm pré-formatados (prompt com ChatML system+user,
+# chosen/rejected com <|im_end|>). O axolotl então passa direto ao ORPOTrainer,
+# evitando o bug de resolução de transform (None) das estratégias type=.
+chat_template: qwen_25             # ChatML do Qwen2.5; eos <|im_end|>
 datasets:
-  # type para pares {system,prompt,chosen,rejected}. Se a versão do axolotl não
-  # reconhecer `chatml.prompt_pairs`, alternativas: `chatml.argilla` (renomear
-  # prompt->instruction) ou um type custom. CONFIRMAR no `axolotl preprocess`.
   - path: ../output/preference_train.jsonl
-    type: chatml.prompt_pairs
 test_datasets:
   - path: ../output/preference_val.jsonl
-    type: chatml.prompt_pairs
     split: train
 dataset_prepared_path: ./last_run_prepared
 
-sequence_len: 2048
+# 1280: system enxuto (join map + regras-chave, SEM o DDL — os schema_links da
+# pergunta nomeiam as colunas). Max ~1212 tokens; mantém os 193 pares. O tensor
+# de logits (chosen+rejected × vocab 152k em fp32) cai de ~2.7 para ~1.5 GB — o
+# que finalmente cabe em 16 GB. DDL completo dava OOM mesmo com GPU livre.
+sequence_len: 1280
 sample_packing: false              # incompatível com RL; mantém correto
-pad_to_sequence_len: true
+pad_to_sequence_len: false         # batch 1: padding ao global desperdiça memória
 
 # --- adapter QLoRA ---------------------------------------------------------
 # r=16 foi o melhor da gen1 (r=24/32 achatavam Medium).
