@@ -13,13 +13,16 @@ prática — é o procedimento padrão de merge de QLoRA.
 Uso:  uv run python merge_lora.py
 """
 
+import os
+
 import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-BASE = "Qwen/Qwen3-14B"
-ADAPTER = "./outputs/qwen3-14b-din"
-OUT = "./outputs/qwen3-14b-din/merged"
+# Parametrizável por env (gen2 usa outro base/adapter); defaults = gen1.
+BASE = os.getenv("MERGE_BASE", "Qwen/Qwen3-14B")
+ADAPTER = os.getenv("MERGE_ADAPTER", "./outputs/qwen3-14b-din")
+OUT = os.getenv("MERGE_OUT", ADAPTER + "/merged")
 
 
 def main() -> None:

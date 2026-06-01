@@ -19,8 +19,9 @@ export AXOLOTL_DO_NOT_TRACK=1
 # upcast dos embeddings estoura por margem mínima na carga do modelo).
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
-CONFIG="qwen3-14b-din.yml"
-OUT_DIR="./outputs/qwen3-14b-din"
+# Parametrizável por env (gen2: CONFIG=qwen2.5-coder-14b-din-dpo.yml). Defaults = gen1.
+CONFIG="${CONFIG:-qwen3-14b-din.yml}"
+OUT_DIR="${OUT_DIR:-./outputs/qwen3-14b-din}"
 
 echo ">>> [1/4] uv sync"
 uv sync

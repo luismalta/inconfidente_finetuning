@@ -1,0 +1,83 @@
+# Axolotl — gen2: DPO (preferência ancorada em EX) do Qwen2.5-Coder-14B.
+#
+# Paradigma diferente da gen1 (SFT): em vez de ensinar o template do SQL, ensina
+# a DISCRIMINAR SQL correto (chosen=gold) vs. near-miss que falha na execução
+# (rejected, gerado on-policy pelo próprio modelo). Ver vault:
+# "Geração 2 — Iteração 1 (Plano DPO-EX)".
+#
+# Dataset: ../output/preference_{train,val}.jsonl, campos {system,prompt,chosen,
+# rejected} (gerados por scripts/build_preference_dpo.py).
+#
+# Hardware-alvo: RTX 5070 Ti (16 GB). 14B só cabe via QLoRA 4-bit. Em DPO o modelo
+# de referência é o próprio base com o adapter desabilitado (truque PEFT) — sem
+# cópia extra de pesos.
+
+base_model: Qwen/Qwen2.5-Coder-14B-Instruct
+trust_remote_code: false
+
+# Liger: mantém os kernels de rope/rms/glu (economia de memória no forward). O
+# fused_linear_cross_entropy é específico de SFT e é inócuo em DPO.
+plugins:
+  - axolotl.integrations.liger.LigerPlugin
+liger_rope: true
+liger_rms_norm: true
+liger_glu_activation: true
+
+load_in_4bit: true                 # QLoRA — obrigatório em 16 GB
+strict: false
+
+# --- RL / DPO --------------------------------------------------------------
+rl: dpo
+rl_beta: 0.1                        # penalidade KL do DPO (sigmoid loss padrão)
+
+# --- dataset (formato de preferência) --------------------------------------
+chat_template: qwen2.5             # ChatML; eos <|im_end|>
+datasets:
+  # type para pares {system,prompt,chosen,rejected}. Se a versão do axolotl não
+  # reconhecer `chatml.prompt_pairs`, alternativas: `chatml.argilla` (renomear
+  # prompt->instruction) ou um type custom. CONFIRMAR no `axolotl preprocess`.
+  - path: ../output/preference_train.jsonl
+    type: chatml.prompt_pairs
+test_datasets:
+  - path: ../output/preference_val.jsonl
+    type: chatml.prompt_pairs
+    split: train
+dataset_prepared_path: ./last_run_prepared
+
+sequence_len: 2048
+sample_packing: false              # incompatível com RL; mantém correto
+pad_to_sequence_len: true
+
+# --- adapter QLoRA ---------------------------------------------------------
+# r=16 foi o melhor da gen1 (r=24/32 achatavam Medium).
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.1
+lora_target_linear: true
+
+# --- treino ----------------------------------------------------------------
+# DPO é sensível: LR ~10x menor que o SFT da gen1 (5e-5 -> 5e-6), 1 época.
+micro_batch_size: 1
+gradient_accumulation_steps: 8     # batch efetivo 8
+num_epochs: 1
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 0.000005
+weight_decay: 0.0
+
+bf16: true
+tf32: true
+gradient_checkpointing: true
+flash_attention: false
+sdp_attention: true                # estável na Blackwell; sem build de flash-attn
+
+warmup_ratio: 0.1
+logging_steps: 5
+evals_per_epoch: 4
+saves_per_epoch: 1
+
+special_tokens:
+  eos_token: "<|im_end|>"
+
+output_dir: ./outputs/qwen2.5-coder-14b-din
