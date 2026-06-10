@@ -9,7 +9,7 @@ _BENCH_DIR = (
     / "inconfidente_benchmark"
     / "data"
 )
-_BENCH_FILES = ("benchmark_transparencia_v1.json", "exemplos_adicionais.json")
+_BENCH_FILES = ("benchmark_transparencia_v2.json",)
 
 
 def _norm(s: str) -> str:

@@ -117,11 +117,17 @@ def _stratified_split(
     by_source: dict[str, list[dict]],
     questions: list[SourceQuestion],
     val_frac: float = 0.1,
+    dev_ids: set[str] | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    """Split por questão (todos os exemplos juntos), estratificado por
-    difficulty. Determinístico (ordenado por id)."""
+    """Split por questão (todos os exemplos juntos). Se ``dev_ids`` for dado,
+    val = questões nesse manifesto (autoritativo, casa com o dev de seleção da
+    Fase 0); senão, estratificado por difficulty (determinístico)."""
     train: list[dict] = []
     val: list[dict] = []
+    if dev_ids is not None:
+        for q in questions:
+            (val if q.id in dev_ids else train).extend(by_source[q.id])
+        return train, val
     by_diff: dict[str, list[SourceQuestion]] = defaultdict(list)
     for q in questions:
         by_diff[q.difficulty].append(q)
@@ -293,7 +299,12 @@ def main() -> int:
         print(f"  DISTRIBUIÇÃO {v}")
 
     # split
-    train, val = _stratified_split(by_source, accepted)
+    _dev_path = ROOT / "data" / "dev_ids.json"
+    _dev_ids = (
+        set(json.loads(_dev_path.read_text(encoding="utf-8")))
+        if _dev_path.exists() else None
+    )
+    train, val = _stratified_split(by_source, accepted, dev_ids=_dev_ids)
 
     _write_jsonl(OUT_DIR / "train.jsonl", train)
     _write_jsonl(OUT_DIR / "val.jsonl", val)
