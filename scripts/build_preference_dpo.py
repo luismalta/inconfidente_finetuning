@@ -40,13 +40,14 @@ from text_to_sql_benchmark.evaluation.metrics import check_execution_match
 from inconfidente_finetuning import stages
 from inconfidente_finetuning.build import _load_sources
 from inconfidente_finetuning.db import get_connection
-from inconfidente_finetuning.schema_info import get_ddl, has_cache, refresh_ddl
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "output"
 
 LM_STUDIO_URL = "http://localhost:1234/v1/chat/completions"
-DEFAULT_MODEL = "qwen/qwen2.5-coder-14b"
+# On-policy: amostra o PRÓPRIO S3 (LM Studio: "s3-enxuto"), não o coder — os
+# near-misses são os erros do modelo que o ORPO vai treinar (D2 aninhado).
+DEFAULT_MODEL = "s3-enxuto"
 STMT_TIMEOUT_MS = 15000
 
 # Parser de SQL — mesma lógica do DinFinetuned (din_finetuned_agent._parse_sql),
@@ -147,12 +148,22 @@ def main() -> int:
     questions, errs = _load_sources()
     for e in errs:
         print(f"  ERRO {e}")
+    # Honra o split de seleção: NÃO amostrar as questões do dev — mantém o dev
+    # como conjunto de seleção limpo (sem vazamento para os pares de treino).
+    dev_path = ROOT / "data" / "dev_ids.json"
+    if dev_path.exists():
+        dev_ids = set(json.loads(dev_path.read_text(encoding="utf-8")))
+        before = len(questions)
+        questions = [q for q in questions if q.id not in dev_ids]
+        print(f"[dev] excluídas {before - len(questions)} do dev "
+              f"→ {len(questions)} questões p/ pares")
     if args.limit:
         questions = questions[: args.limit]
     print(f"[load] {len(questions)} questões")
 
-    ddl = get_ddl() if has_cache() else refresh_ddl()
-    ddl_ctx = ddl + "\n" + DOMAIN_CONTEXT
+    # Contexto ENXUTO: só o DOMAIN_CONTEXT (sem DDL) — casa byte a byte com o
+    # treino do S3 e com o inference em context_mode=enxuto (paridade T3).
+    ddl_ctx = DOMAIN_CONTEXT
 
     conn = get_connection()
     conn.connection.autocommit = True  # candidatos read-only; erro não polui sessão
