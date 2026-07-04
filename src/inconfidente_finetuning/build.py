@@ -193,6 +193,15 @@ def main() -> int:
         help="falha o build se a distribuição de filtros violar os limites "
         "(anti-overfit); por padrão só avisa",
     )
+    ap.add_argument(
+        "--context",
+        choices=("full", "ddl_only", "enxuto"),
+        default="full",
+        help="contexto injetado em {schemas_info}, espelhando os context_mode "
+        "do agente (paridade T3): 'full' = DDL + DOMAIN_CONTEXT (casa com "
+        "context_mode=full, o S2full); 'ddl_only' = só DDL (era o 'full' antigo "
+        "da Fase 0); 'enxuto' = só DOMAIN_CONTEXT (arms de FT enxutos da Fase 1)",
+    )
     args = ap.parse_args()
 
     # os broken_sql falham de propósito; não poluir a saída com esses erros
@@ -224,6 +233,22 @@ def main() -> int:
             ddl = refresh_ddl()
     else:
         ddl = get_ddl()
+
+    # contexto injetado em {schemas_info}, espelhando o agente (paridade T3):
+    #   enxuto   = DOMAIN_CONTEXT          (context_mode=enxuto)
+    #   ddl_only = DDL                     (context_mode=ddl_only; era o 'full' antigo)
+    #   full     = DDL + "\n" + DOMAIN_CONTEXT  (context_mode=full = S2full)
+    if args.context == "enxuto":
+        from inconfidente_agent.external_knowledge import DOMAIN_CONTEXT
+
+        ctx = DOMAIN_CONTEXT
+    elif args.context == "ddl_only":
+        ctx = ddl
+    else:  # full — mesma composição do din_agent.schema_linking (full)
+        from inconfidente_agent.external_knowledge import DOMAIN_CONTEXT
+
+        ctx = ddl + "\n" + DOMAIN_CONTEXT
+    print(f"[context] modo={args.context} ({len(ctx)} chars)")
 
     # verificação por execução
     conn = None
@@ -272,7 +297,7 @@ def main() -> int:
     by_source: dict[str, list[dict]] = {}
     all_examples: list[dict] = []
     for q in accepted:
-        exs = stages.expand(q, ddl, pg_errors.get(q.id, ""))
+        exs = stages.expand(q, ctx, pg_errors.get(q.id, ""))
         by_source[q.id] = exs
         all_examples.extend(exs)
 

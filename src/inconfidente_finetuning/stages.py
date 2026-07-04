@@ -55,14 +55,19 @@ def expand(q: SourceQuestion, ddl: str, pg_error: str) -> list[dict]:
     route_stage = _ROUTE_BY_DIFFICULTY[q.difficulty]
     examples: list[dict] = []
 
-    def add(stage: str, user: str, assistant: str):
+    def add(stage: str, user: str, assistant: str, system: str | None = None):
         examples.append(
             {
                 "stage": stage,
                 "source_id": q.id,
                 "difficulty": q.difficulty,
                 "messages": [
-                    {"role": "system", "content": system_for(stage, ddl)},
+                    {
+                        "role": "system",
+                        "content": system
+                        if system is not None
+                        else system_for(stage, ddl),
+                    },
                     {"role": "user", "content": user},
                     {"role": "assistant", "content": assistant},
                 ],
@@ -98,17 +103,21 @@ def expand(q: SourceQuestion, ddl: str, pg_error: str) -> list[dict]:
         user = f"Q: {q.input} Schema Links: {bracket} A:"
     add(route_stage, user, _assistant(route_think, f"SQL: {q.gold_sql}"))
 
-    # 4) self_correction
+    # 4) self_correction — pergunta + SQL a revisar vão no SYSTEM (placeholders
+    # {input}/{sql} do template), espelhando o agente; user = instrução fixa
+    # do template. Antes a pergunta/SQL iam no user e {input}/{sql} ficavam
+    # literais no system → mismatch treino/inferência (corrigido: T3).
     sc = q.reasoning.self_correction
-    sc_user = (
-        f"## User question:\n{q.input}\n\n"
-        f"## SQL to be reviewed:\n{sc.flawed_sql}\n\n"
-        "Review and correct the SQL above if necessary."
+    sc_system = (
+        system_for("self_correction", ddl)
+        .replace("{input}", q.input)
+        .replace("{sql}", sc.flawed_sql)
     )
     add(
         "self_correction",
-        sc_user,
+        "Review and correct the SQL above if necessary.",
         _assistant(sc.fix_rationale, f"Fixed SQL QUERY: {q.gold_sql}"),
+        system=sc_system,
     )
 
     # 5) error_correction
