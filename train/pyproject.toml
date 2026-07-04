@@ -1,5 +1,5 @@
 # Projeto uv ISOLADO para o treino com axolotl.
-# Não herda do pyproject.toml raiz (que fixa unsloth, deps conflitantes).
+# Não herda do pyproject.toml raiz para manter as deps de treino separadas.
 # Uso: dentro de train/  ->  uv sync
 [project]
 name = "inconfidente-train"

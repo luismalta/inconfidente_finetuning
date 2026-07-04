@@ -1,4 +1,4 @@
-"""Validação do formato consumível pelo unsloth (qwen3 chat template).
+"""Validação do formato de treino (qwen3 chat template).
 
 O artefato primário é o JSONL ``messages``. Esta validação estrutural roda
 sempre; a validação via ``apply_chat_template`` só roda se ``transformers`` e

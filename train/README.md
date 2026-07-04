@@ -2,8 +2,7 @@
 
 Treina um **Qwen3-14B** no formato DIN-SQL do `inconfidente_agent`, usando o
 dataset já gerado em `../output/{train,val}.jsonl`. Ambiente **isolado** (uv),
-separado do `pyproject.toml` raiz porque o axolotl conflita com o `unsloth`
-fixado lá.
+separado do `pyproject.toml` raiz para manter as deps de treino apartadas.
 
 ## Pré-requisitos
 
@@ -52,8 +51,8 @@ Saídas:
 - **train-on-responses-only**: `roles_to_train: ["assistant"]` no YAML mascara
   system+user, como recomendado pelo README do gerador.
 - **QLoRA 4-bit**, `lora_r=32 / alpha=32`, lr `2e-4`, 1 época, batch efetivo 8
-  (micro_batch=1 × grad_accum=8) — espelha o notebook unsloth do repo.
-- `sequence_len: 2048` (igual ao notebook). O maior exemplo tem ~2672 tokens,
+  (micro_batch=1 × grad_accum=8).
+- `sequence_len: 2048`. O maior exemplo tem ~2672 tokens,
   então alguns são truncados; cabe na VRAM com folga.
 - EOS `<|im_end|>` e `chat_template: qwen3` batem com o formato produzido por
   `../src/inconfidente_finetuning/chat_format.py`.

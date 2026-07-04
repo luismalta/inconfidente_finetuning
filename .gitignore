@@ -22,7 +22,6 @@ data/schema_cache.sql
 train/outputs/
 train/last_run_prepared*/
 train/llama.cpp/
-unsloth_compiled_cache/
 *.gguf
 
 # Experiment trackers / notebooks

@@ -11,7 +11,6 @@ dependencies = [
     "sqlglot>=27.28.1",
     "inconfidente-agent",
     "text-to-sql-benchmark",
-    "unsloth>=2026.5.7",
 ]
 
 [project.optional-dependencies]
