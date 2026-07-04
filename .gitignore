@@ -15,14 +15,14 @@ wheels/
 
 # Build outputs (dataset)
 output/
-output_100n/
-output_v2/
+output_*/
 data/schema_cache.sql
 
 # Training artifacts (pesados — não versionar)
 train/outputs/
-train/last_run_prepared/
+train/last_run_prepared*/
 train/llama.cpp/
+unsloth_compiled_cache/
 *.gguf
 
 # Experiment trackers / notebooks
