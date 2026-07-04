@@ -1,69 +1,154 @@
 # inconfidente-finetuning
 
-Geração do dataset de finetuning (qwen3 com raciocínio) para replicar o
-**pipeline DIN-SQL** do `inconfidente_agent`. Implementa a especificação em
-`../inconfidente_benchmark/docs/finetuning_dataset_spec.md`.
+![Python](https://img.shields.io/badge/python-3.12.3-blue)
 
-## Como funciona
+Builds the **fine-tuning datasets** used to specialize a Qwen3 model on the
+**DIN-SQL pipeline** of [`inconfidente_agent`](../inconfidente_agent), and hosts
+the training configs that consume them. Every generated example is
+**execution-verified** against the `transparencia` PostgreSQL database before it
+is accepted.
 
-O professor (Claude Code) autora **questões-fonte ricas** em
-`data/source_questions/batch_NN.json` — cada registro tem o gold SQL + todo o
-raciocínio-semente. O builder distribui esse raciocínio em 4–6 exemplos de
-treino por questão (um por etapa do DIN) no formato conversacional do qwen3.
+Dataset generation follows the spec in
+[`../inconfidente_benchmark/docs/finetuning_dataset_spec.md`](../inconfidente_benchmark/docs/finetuning_dataset_spec.md).
 
-Etapas geradas por questão: `schema_linking`, `question_classification`, a rota
-conforme a dificuldade (`easy_route` / `non_nested_route` / `nested_route`),
-`self_correction` e `error_correction`. Cada exemplo é
-`<think>raciocínio</think>` + a saída marcada da etapa.
+## How it works
 
-## Pré-requisitos
+Each source question carries a gold SQL plus seed reasoning. The builder fans it
+out into 4–6 training examples — one per DIN-SQL stage — in Qwen3 conversational
+format. Every example is `<think>reasoning</think>` followed by the stage's
+marked output.
 
-O banco `transparencia` precisa estar **populado** (verificação por execução):
+Stages generated per question: `schema_linking`, `question_classification`, the
+difficulty-specific route (`easy_route` / `non_nested_route` / `nested_route`),
+`self_correction`, and `error_correction`.
 
-```bash
-cd ../inconfidente-ingest-data && docker compose up -d   # sobe o Postgres
-# (os dados já residem no volume; ver docker-compose.override.yml)
+There are three dataset-building paths:
+
+| Path            | Command                                            | Reasoning source                     |
+|-----------------|----------------------------------------------------|--------------------------------------|
+| **Templated**   | `build-dataset`                                    | Seed reasoning authored per question |
+| **Distilled**   | `capture_teacher_traces` → `build_distill_dataset` | A teacher model's real chain-of-thought |
+| **Preference**  | `build_preference_dpo`                             | On-policy near-misses for DPO/ORPO   |
+
+## Project structure
+
+```
+.
+├── src/inconfidente_finetuning/
+│   ├── build.py            # `build-dataset` — templated dataset builder
+│   ├── subsample.py        # `subsample-dataset` — sample down an existing set
+│   ├── stages.py           # DIN-stage expansion (question → training examples)
+│   ├── templates.py        # System-prompt templates per stage
+│   ├── schema.py           # SourceQuestion Pydantic model
+│   ├── schema_info.py      # DDL introspection + cache
+│   ├── verify.py           # Execution-verification gates
+│   ├── holdout.py          # Held-out check against the benchmark set
+│   ├── chat_format.py      # Qwen3 chat-template formatting
+│   └── db.py               # PostgreSQL connection
+├── scripts/
+│   ├── capture_teacher_traces.py  # Run teacher over training questions → traces
+│   ├── build_distill_dataset.py   # Traces → distilled SFT dataset
+│   ├── build_preference_dpo.py    # On-policy preference pairs (DPO/ORPO)
+│   ├── check_enxuto_parity.py     # Train/inference prompt parity check
+│   └── rewrite_hard_ir_*.py       # Hard-question rewriting helpers
+├── data/
+│   ├── source_questions/batch_*.json      # Source questions (input to build-dataset)
+│   ├── dev_ids.json / dev_questions.json  # Dev/selection split
+│   └── MANIFEST.json                      # Progress tracker
+├── train/                  # Training pipeline (separate uv env — see train/README.md)
+└── output/                 # Generated datasets (git-ignored)
 ```
 
-`.env` aponta para `admin/admin@localhost:5432/transparencia`.
+## Prerequisites
 
-## Uso
+- **Python 3.12.3** and the **uv** package manager
+- The `transparencia` database **populated** (used for execution verification).
+  Bring it up from the ingest project:
+
+  ```bash
+  cd ../inconfidente-ingest-data && docker compose up -d
+  ```
+
+- A `.env` pointing at that database
+  (`postgresql://admin:admin@localhost:5432/transparencia`).
+- The `inconfidente_agent` and `inconfidente_benchmark` packages at their sibling
+  paths (linked automatically by `uv sync` as editable dependencies).
+
+## Usage
+
+### Templated dataset
 
 ```bash
 uv sync
-uv run build-dataset                 # gera + verifica por execução
-uv run build-dataset --no-verify     # pula o gate de execução (banco fora do ar)
-uv run build-dataset --refresh-ddl   # reintrospecta a DDL do schema
-uv run --extra chat build-dataset    # + valida o chat template do qwen3
+uv run build-dataset                    # generate + execution-verify
+uv run build-dataset --no-verify        # skip the execution gate (DB down)
+uv run build-dataset --refresh-ddl      # re-introspect the schema DDL
+uv run build-dataset --context enxuto   # DOMAIN_CONTEXT only (see below)
+uv run build-dataset --strict-dist      # fail (not warn) on filter-distribution limits
 ```
 
-Saídas em `output/`: `train.jsonl`, `val.jsonl` (formato `messages` pronto para
-unsloth) e `report.json` (contagens, verificação, distribuição, problemas).
-`data/MANIFEST.json` acompanha o progresso rumo a 300–600 questões.
+`--context` mirrors the agent's `context_mode`, injected into `{schemas_info}`:
 
-## Gates de qualidade (falham o exemplo)
+- `full` *(default)* — DDL + `DOMAIN_CONTEXT`
+- `ddl_only` — raw DDL only
+- `enxuto` — `DOMAIN_CONTEXT` only (no DDL)
 
-- **Schema:** rejeita SQL que cite `detalhes_despesa`/`item_despesa`/`fatura_despesa`
-  (o dataset usa o schema `transparencia`).
-- **Execução:** `gold_sql` roda e retorna ≥1 linha; `broken_sql` falha de fato
-  (mensagem de erro real capturada e injetada no exemplo de error_correction).
-- **Determinismo:** ORDER BY+LIMIT e janelas ROW_NUMBER/NTILE exigem tiebreaker.
-- **Classificação coerente:** difficulty ↔ Label (easy↔EASY, medium↔NON-NESTED,
-  hard↔NESTED).
-- **Held-out:** `input`/`gold_sql` não podem coincidir com o benchmark
-  (`../inconfidente_benchmark/data/`), que é o conjunto de avaliação.
+Outputs land in `output/`: `train.jsonl`, `val.jsonl` (a `messages`-format
+dataset consumed by the axolotl training configs in `train/`), and `report.json`
+(counts, verification, distribution, issues). The JSONL is ready for
+**train-on-responses-only** training (mask system + user): Qwen3 chat template,
+`<think>` preserved in the assistant turn, EOS `<|im_end|>`.
 
-## Adicionar questões
+### Distilled dataset
 
-1. Crie/edite `data/source_questions/batch_NN.json` (lista de registros). O schema
-   é `SourceQuestion` em `src/inconfidente_finetuning/schema.py`.
-2. Rode `uv run build-dataset` e corrija o que os gates reprovarem.
-3. Equilibre as cotas: ~1/3 por dificuldade, as 4 personas, os 3 phrasing styles,
-   cobertura ampla de `sql_features` e variedade de tabelas (não só `fato_despesa`).
+```bash
+# 1. Capture the teacher's real per-stage reasoning over the training questions
+uv run --project ../inconfidente_benchmark python scripts/capture_teacher_traces.py \
+    --out traces.jsonl [--limit N]
 
-## Treino (fora do escopo desta entrega)
+# 2. Reformat the passing traces into an SFT dataset (rejection-sampled on EX)
+uv run python scripts/build_distill_dataset.py --traces traces.jsonl --out-dir output_distill
+```
 
-O `train.jsonl`/`val.jsonl` estão prontos para o unsloth: formato `messages` com
-o chat template do qwen3, `<think>` preservado no turno do assistant, EOS
-`<|im_end|>`. No treino, usar **train-on-responses-only** (mascarar system+user).
-O script de treino unsloth não faz parte deste repositório.
+### Preference dataset (DPO / ORPO)
+
+```bash
+uv run python scripts/build_preference_dpo.py --limit 10   # pilot
+uv run python scripts/build_preference_dpo.py              # full set
+```
+
+### Subsample an existing dataset
+
+```bash
+uv run subsample-dataset --n 300 --out-dir output_v2 --val-frac 0.1
+```
+
+## Quality gates (reject an example)
+
+- **Schema:** rejects SQL that references the agent-side tables
+  (`detalhes_despesa` / `item_despesa` / `fatura_despesa`) — this dataset targets
+  the `transparencia` schema.
+- **Execution:** `gold_sql` must run and return ≥ 1 row; `broken_sql` must
+  genuinely fail (the real error message is captured and injected into the
+  `error_correction` example).
+- **Determinism:** `ORDER BY` + `LIMIT` and `ROW_NUMBER` / `NTILE` windows
+  require a tiebreaker.
+- **Consistent classification:** difficulty ↔ label
+  (easy ↔ EASY, medium ↔ NON-NESTED, hard ↔ NESTED).
+- **Held-out:** `input` / `gold_sql` must not collide with the benchmark set
+  (`../inconfidente_benchmark/data/`), which is the evaluation set.
+
+## Adding questions
+
+1. Create or edit `data/source_questions/batch_NN.json` (a list of records
+   matching the `SourceQuestion` model in `src/inconfidente_finetuning/schema.py`).
+2. Run `uv run build-dataset` and fix whatever the gates reject.
+3. Keep the quotas balanced: ~⅓ per difficulty, the 4 personas, the 3 phrasing
+   styles, broad `sql_features` coverage, and table variety (not only
+   `fato_despesa`).
+
+## Training
+
+The actual fine-tuning runs from the **`train/`** subdirectory, which has its
+own isolated uv environment and configs (SFT / ORPO / distillation, plus
+learning-rate sweeps) — see [`train/README.md`](train/README.md).
