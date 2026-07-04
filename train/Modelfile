@@ -1,4 +1,4 @@
-FROM ./qwen3-14b-din-6gen-q8_0.gguf
+FROM ./qwen3-14b-s3-distill-q4_k_m.gguf
 
 TEMPLATE """{{- range $i, $_ := .Messages }}
 {{- if eq .Role "system" }}<|im_start|>system
