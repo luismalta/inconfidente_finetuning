@@ -1,0 +1,69 @@
+# Axolotl — ORPO do S4 (Fase 1), ANINHADO sobre o S3 (D2).
+# base_model = S3 mergeado (não o Qwen3-14B cru): o ORPO treina um LoRA NOVO sobre
+# o S3 já fundido → S4 = S3 + ORPO-na-geração. Pares on-policy do S3 (build_preference_dpo).
+# ORPO monolítico (SFT+odds-ratio numa loss, SEM modelo de referência) — cabe em 16 GB
+# onde DPO (política+ref) não cabia. learning_rate é a âncora (8e-6, Hong 2024) p/ o smoke;
+# a busca varia {4e-6, 8e-6, 1.6e-5}.
+# RISCO: ORPO materializa logits (Liger fused CE é só de SFT) → seq_len alto pode OOM.
+# seq_len 3840 cobre os pares (max medido 3696); VALIDAR no smoke.
+
+base_model: ./outputs/s3-merged-base
+trust_remote_code: false
+
+plugins:
+  - axolotl.integrations.liger.LigerPlugin
+liger_rope: true
+liger_rms_norm: true
+liger_glu_activation: true
+
+load_in_4bit: true
+strict: false
+
+# --- RL / preferência (ORPO) ---
+rl: orpo
+rl_beta: 0.1
+
+# --- dataset de preferência (pré-formatado: system/prompt/chosen/rejected) ---
+chat_template: qwen3
+datasets:
+  - path: ../output/preference_train.jsonl
+test_datasets:
+  - path: ../output/preference_val.jsonl
+    split: train
+dataset_prepared_path: ./last_run_prepared
+
+sequence_len: 3840
+sample_packing: false
+pad_to_sequence_len: false
+
+# --- adapter QLoRA (mesma receita do S3, p/ H3 limpo) ---
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.1
+lora_target_linear: true
+
+# --- treino ---
+micro_batch_size: 1
+gradient_accumulation_steps: 8
+num_epochs: 1
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 0.000004
+
+bf16: true
+tf32: true
+gradient_checkpointing: true
+flash_attention: false
+sdp_attention: true
+
+warmup_ratio: 0.1
+logging_steps: 5
+evals_per_epoch: 0               # eval in-loop materializa logits → OOM (seleção é offline)
+saves_per_epoch: 1
+weight_decay: 0.0
+
+special_tokens:
+  eos_token: "<|im_end|>"
+
+output_dir: ./outputs/s4-lr4e-6

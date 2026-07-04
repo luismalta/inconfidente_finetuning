@@ -1,0 +1,75 @@
+# SMOKE de viabilidade — treino SFT com DDL completo (full-paridade ao S2full).
+# Pergunta: cabe em 16 GB dobrar seq_len 4096 -> 8192 para acomodar enxuto+DDL?
+# Idêntico ao qwen3-14b-s3-enxuto.yml EXCETO: seq_len 8192, dataset full-paridade
+# (DOMAIN_CONTEXT + DDL injetado, ~p99 7090 tok), output/prepared descartáveis.
+# SDPA já estava ligado no S3 (não é alavanca nova). Roda com SMOKE=1 (10 passos).
+
+# base local (Qwen3-14B merged do S3) — evita re-baixar 28 GB; idêntico em
+# arquitetura/tamanho ao base, representativo para o teste de MEMÓRIA.
+base_model: ./outputs/s3-merged-base
+trust_remote_code: false
+
+plugins:
+  - axolotl.integrations.liger.LigerPlugin
+liger_rope: true
+liger_rms_norm: true
+liger_glu_activation: true
+liger_fused_linear_cross_entropy: true
+
+load_in_4bit: true
+strict: false
+
+chat_template: qwen3
+datasets:
+  - path: /tmp/claude-1000/-home-luismalta-Projects-inconfidente/ab0bdc5b-fcb4-49be-ab81-6b1aa7686ca4/scratchpad/full_parity/train.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    message_property_mappings:
+      role: role
+      content: content
+test_datasets:
+  - path: /tmp/claude-1000/-home-luismalta-Projects-inconfidente/ab0bdc5b-fcb4-49be-ab81-6b1aa7686ca4/scratchpad/full_parity/val.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    split: train
+    message_property_mappings:
+      role: role
+      content: content
+dataset_prepared_path: ./last_run_prepared_smoke8k
+
+sequence_len: 8192
+sample_packing: false
+eval_sample_packing: false
+pad_to_sequence_len: false
+
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.1
+lora_target_linear: true
+
+micro_batch_size: 1
+gradient_accumulation_steps: 8
+num_epochs: 2
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 0.0001
+
+bf16: true
+tf32: true
+gradient_checkpointing: true
+flash_attention: false
+sdp_attention: true
+
+warmup_ratio: 0.03
+logging_steps: 5
+evals_per_epoch: 0
+saves_per_epoch: 1
+weight_decay: 0.01
+
+special_tokens:
+  eos_token: "<|im_end|>"
+
+output_dir: ./outputs/_smoke_8k_fullddl

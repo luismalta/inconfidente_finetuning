@@ -1,0 +1,88 @@
+# Axolotl — SFT QLoRA do S3 enxuto (Fase 1) sobre o M* = Qwen3-14B.
+# Difere da receita da Fase 0b (qwen3-14b-din-sft.yml) em:
+#   - dados: output/{train,val}.jsonl agora ENXUTOS (DOMAIN_CONTEXT, sem DDL;
+#     build-dataset --context enxuto). Paridade T3 com o agente (context_mode=enxuto).
+#   - sequence_len: 2048 -> 4096. Medição dos exemplos enxutos (Qwen3 tokenizer):
+#     média 2721, p99 3931, max 4151 tokens. Em 2048 truncava-se ~80% (o M*
+#     sofria disso); 4096 zera o truncamento (0.1%). O "enxuto ~1280" do §7 era
+#     sobre o CONTEXTO; o exemplo é dominado pelos templates few-shot dos estágios.
+#   - pad_to_sequence_len: false — com micro_batch 1, evita padar todo exemplo
+#     curto até 4096 (economia de VRAM; só relevante por causa do seq_len maior).
+#   - output_dir próprio (não sobrescreve o M*).
+# learning_rate aqui é a ÂNCORA (1e-4, QLoRA) para o run de validação (Passo 1);
+# a busca de LR (§7.1) varia este campo.
+# Hardware: RTX 5070 Ti (16 GB) -> QLoRA 4-bit. seq_len 4096 a VALIDAR (smoke).
+
+base_model: Qwen/Qwen3-14B
+trust_remote_code: false
+
+plugins:
+  - axolotl.integrations.liger.LigerPlugin
+liger_rope: true
+liger_rms_norm: true
+liger_glu_activation: true
+liger_fused_linear_cross_entropy: true   # crítico p/ seq_len maior em 16 GB
+
+load_in_4bit: true
+strict: false
+
+chat_template: qwen3
+datasets:
+  - path: ../output/train.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    message_property_mappings:
+      role: role
+      content: content
+test_datasets:
+  - path: ../output/val.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    split: train
+    message_property_mappings:
+      role: role
+      content: content
+dataset_prepared_path: ./last_run_prepared
+
+sequence_len: 4096
+sample_packing: false
+eval_sample_packing: false
+pad_to_sequence_len: false
+
+# --- adapter QLoRA (receita padronizada, idêntica à 0b) ---
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.1
+lora_target_linear: true
+
+# --- treino ---
+micro_batch_size: 1
+gradient_accumulation_steps: 8
+num_epochs: 2
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 0.0002
+
+bf16: true
+tf32: true
+gradient_checkpointing: true
+flash_attention: false
+sdp_attention: true
+
+warmup_ratio: 0.03
+logging_steps: 5
+# evals_per_epoch: 0 — o eval in-loop usa a CE padrão do HF (NÃO o Liger fused),
+# que materializa os logits sobre o vocab de 152k; a seq_len 4096 isso pede
+# ~2.14 GiB e estoura os 16 GB (OOM observado em 0/10 passos). A seleção por EX é
+# OFFLINE (§7.3, eval_checkpoint.sh); a loss de treino é o guardrail in-loop.
+evals_per_epoch: 0
+saves_per_epoch: 1
+weight_decay: 0.01
+
+special_tokens:
+  eos_token: "<|im_end|>"
+
+output_dir: ./outputs/s3-lr2e-4

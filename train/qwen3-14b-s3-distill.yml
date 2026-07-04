@@ -1,0 +1,80 @@
+# Axolotl — SFT QLoRA do S3-DISTILL (Fase 1): destilação dos traços do
+# professor Qwen3-30B (REF-open). Dataset = output_s3distill (653 ex / 162 q
+# EX-pass de 298), contexto FULL, CoT AUTÊNTICO do professor (vs templado do
+# S3-full). HP IDÊNTICOS ao S3-full/S3-enxuto (LR 1e-4, 2 épocas, r16/a32,
+# seq_len 6144 in-VRAM) -> isola "CoT autêntico vs templado". Caveat: dataset
+# menor que o do S3 (rejection sampling) — confundidor de tamanho declarado.
+
+base_model: Qwen/Qwen3-14B
+trust_remote_code: false
+
+plugins:
+  - axolotl.integrations.liger.LigerPlugin
+liger_rope: true
+liger_rms_norm: true
+liger_glu_activation: true
+liger_fused_linear_cross_entropy: true   # crítico p/ seq_len maior em 16 GB
+
+load_in_4bit: true
+strict: false
+
+chat_template: qwen3
+datasets:
+  - path: ../output_s3distill/train.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    message_property_mappings:
+      role: role
+      content: content
+test_datasets:
+  - path: ../output_s3distill/val.jsonl
+    type: chat_template
+    field_messages: messages
+    roles_to_train: ["assistant"]
+    split: train
+    message_property_mappings:
+      role: role
+      content: content
+dataset_prepared_path: ./last_run_prepared_s3distill
+
+sequence_len: 6144
+sample_packing: false
+eval_sample_packing: false
+pad_to_sequence_len: false
+
+# --- adapter QLoRA (receita padronizada, idêntica à 0b) ---
+adapter: qlora
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.1
+lora_target_linear: true
+
+# --- treino ---
+micro_batch_size: 1
+gradient_accumulation_steps: 8
+num_epochs: 2
+optimizer: adamw_bnb_8bit
+lr_scheduler: cosine
+learning_rate: 0.0001
+
+bf16: true
+tf32: true
+gradient_checkpointing: offload
+flash_attention: false
+sdp_attention: true
+
+warmup_ratio: 0.03
+logging_steps: 5
+# evals_per_epoch: 0 — o eval in-loop usa a CE padrão do HF (NÃO o Liger fused),
+# que materializa os logits sobre o vocab de 152k; a seq_len 4096 isso pede
+# ~2.14 GiB e estoura os 16 GB (OOM observado em 0/10 passos). A seleção por EX é
+# OFFLINE (§7.3, eval_checkpoint.sh); a loss de treino é o guardrail in-loop.
+evals_per_epoch: 0
+saves_per_epoch: 1
+weight_decay: 0.01
+
+special_tokens:
+  eos_token: "<|im_end|>"
+
+output_dir: ./outputs/qwen3-14b-s3-distill
